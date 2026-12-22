@@ -51,14 +51,14 @@ A consumer reads one document and produces one answer.
 
 | Form | Members | Record types allowed |
 | --- | --- | --- |
-| Native | Exactly `format`, `records`, `question`. `format` is `"effect-receipts/0.2"` | `effect-receipt.v2`, `read-binding.v2`, `coverage-declaration.v1`, `observation.v1` |
+| Native | `format`, `records`, `question`. `format` is `"effect-receipts/0.2"` | `effect-receipt.v2`, `read-binding.v2`, `coverage-declaration.v1`, `observation.v1` |
 | Legacy | `records`, `question`, and no `format` | `effect-receipt.v1`, `read-binding.v1`, `coverage-declaration.v1`, `observation.v1` |
 
-A conformance fixture MAY add `title`, `origin` and `expected` to either form. A test runner MUST NOT let `expected` reach the consumer's logic.
+On the wire a native document has exactly those three members, and [bundle.v2](../schemas/bundle.v2.schema.json) describes that wire form. A conformance fixture adds `title`, `origin` and `expected` to either form, so a fixture is not itself valid against bundle.v2. A consumer MUST accept those three extra members and MUST NOT let `expected` reach its logic.
 
 A consumer MUST reject, with no answer:
 
-- an unknown `format`, or, in a native document, any member other than those listed above;
+- an unknown `format`, or, in a native document, any member other than the three wire members and the three fixture members;
 - a record type not allowed for the document's form, including any mix of v1 and v2 receipts or bindings;
 - duplicate members in any JSON object, and non-finite numbers;
 - a `question` that does not match [question.v2](../schemas/question.v2.schema.json);
@@ -77,11 +77,11 @@ Written by the system that committed the effect. Binds one record version to an 
 | Field | v1 | v2 | Meaning |
 | --- | --- | --- | --- |
 | `operation` | `{id, revision}` | `{source, id, revision}` | Required unless `batch` is present. In v2, `source` is the operation issuer |
-| `batch` | Optional | Optional | `{operations, inputEvents}` in place of `operation`. At least two operations. The pairing of effect to operation is not recorded |
+| `batch` | Optional | Optional | `{operations}` in place of `operation`, with optional `inputEvents`. At least two operations. The pairing of effect to operation is not recorded |
 | `attempt` | Required | Required | Attempt ID |
 | `effect` | Required | Required | `{commit, record, version}`, with optional `value` and `position: {stream, at}` |
 | `occurredAt` | Required | Required | The source's commit time |
-| `availableAt` | Absent | Required | The earliest time this receipt was available as evidence. MUST NOT be before `occurredAt` |
+| `availableAt` | Absent | Required | The earliest time this receipt was available as evidence. A receipt whose `availableAt` is before its `occurredAt` is invalid |
 | `atomic` | Required | Required | `true` only if the receipt was committed in the same transaction as the effect |
 | `inputEvent` | Optional | Optional | `{source, id}` |
 | `inputs`, `resolved` | Optional | Optional | Record versions read, and build or configuration references. Not used by either question |
@@ -196,8 +196,8 @@ A binding matches when its `output` equals the question's `output` as a JSON val
 
 | Situation | Answer |
 | --- | --- |
-| A conflict among bindings has a variant that matches, or more than one admitted binding matches | Grade `unknown`, `stopsAt: "output"`, `reads: []`, `reason: "conflicting read bindings for this output"`, and the conflicting binding keys in `conflicts` |
-| No binding matches | Grade `unknown`, `stopsAt: "output"`, `reads: []`, `missing` naming the binding type for the document's form, `conflicts: []` |
+| A conflict among bindings has a variant that matches, or more than one admitted binding matches | Grade `unknown`, `stopsAt: "output"`, `reads: []`, `reason: "conflicting read bindings for this output"`. `conflicts` lists the keys of matching conflicts only. Two admitted bindings with different IDs are rivals, not a conflict, and are not listed |
+| No binding matches | Grade `unknown`, `stopsAt: "output"`, `reads: []`, `conflicts: []`, and `missing: ["read-binding.v1"]` in a legacy document or `["read-binding.v2"]` in a native one |
 | Exactly one matches | Continue with 8.2 |
 
 ### 8.2 Grading each read
@@ -210,11 +210,11 @@ Take the binding's reads in order. For each read `{source, record, version}`, a 
 | 2 | An observation conflict, in the read's source, has a variant with an item for this record and version | `unknown` | `reason: "conflicting observations for this record version"` |
 | 3 | The one matching receipt belongs to a reused attempt (8.3) | `unknown` | `reason: "reused attempt"` |
 | 4 | No admitted receipt matches, but a receipt in the document matches and its `occurredAt` is after the cutoff | `unknown` | `reason: "commit after cutoff"` |
-| 5 | No admitted receipt matches | `contributed` | `missing`: the receipt type for the document's form |
+| 5 | No admitted receipt matches | `contributed` | `missing: "effect-receipt.v1"` in a legacy document, `"effect-receipt.v2"` in a native one |
 | 6 | An observation contradicts the receipt (8.4) | `unknown` | `reason: "receipt contradicted by an observation"`, `contradiction: {observation, field}` |
 | 7 | The receipt has `batch` | `contributed` | `candidates`: the batch operations, `missing: "per-effect receipt"` |
-| 8 | The receipt has `atomic: false` | `contributed` | `candidates`: a list holding the one operation, `missing`: `"atomic "` followed by the receipt type |
-| 9 | Otherwise | `produced` | `operation`, `attempt`, `receipt` (the receipt's `id`), `corroborated`, and `inputEvent` and `value` when the receipt has them |
+| 8 | The receipt has `atomic: false` | `contributed` | `candidates`: a list holding the one operation, `missing: "atomic effect-receipt.v1"` or `"atomic effect-receipt.v2"` |
+| 9 | Otherwise | `produced` | `operation`, `attempt`, `receipt` (the receipt's `id`), `corroborated`, `inputEvent` when the receipt has one, and `value` when the receipt has `effect.value` |
 
 Rule 4 is the one place an excluded record is consulted. It can only lower an answer. A receipt whose commit was before the cutoff but which became available after it is simply missing, and rule 5 applies.
 
@@ -232,7 +232,7 @@ An admitted observation in the receipt's source contradicts the receipt when one
 
 The output's grade is the lowest grade among its reads. If the binding has `membership.complete: false`, the grade is then capped at `related` and `missing` is `["complete membership"]`. The cap never raises a grade. Each read keeps its own grade.
 
-`conflicts` lists every receipt or observation conflict that meets the condition of rule 1 or rule 2 for any read, each once, in ascending order of type, source and ID.
+`conflicts` lists every receipt or observation conflict, in the sense of section 6, that meets the condition of rule 1 or rule 2 for any read, each once, in ascending order of type, source and ID. Rival receipts with different IDs are not listed.
 
 ## 9. The `effects` question
 
@@ -274,7 +274,7 @@ For each receipt in the stream, apply the first rule that fits†.
 
 | # | Condition | Result |
 | --- | --- | --- |
-| 1 | Two or more admitted receipts in the scope's source name this record version, whatever their positions | Ambiguous, `"competing receipts for one record version"`, with `receipt` |
+| 1 | Two or more admitted receipts in the scope's source name this record version, whatever their positions | Ambiguous, `"competing receipts for one record version"`, with `receipt`. One entry per such receipt in the stream |
 | 2 | The receipt belongs to a reused attempt (8.3) | Ambiguous, `"reused attempt"` |
 | 3 | It has `batch` | Ambiguous, `"batch-level receipt"` |
 | 4 | It has `atomic: false` | Ambiguous, `"non-atomic receipt"` |
@@ -282,7 +282,7 @@ For each receipt in the stream, apply the first rule that fits†.
 | 6 | Its operation is the one asked about | Attributed |
 | 7 | Otherwise | It belongs to another operation. Neither attributed nor ambiguous |
 
-Each ambiguous entry carries `record`, `version` and `at`.
+Each ambiguous entry carries `record`, `version` and `at`. Only rule 1 entries carry `receipt`.
 
 ### 9.4 Conflicts
 

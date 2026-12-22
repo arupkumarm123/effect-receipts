@@ -42,8 +42,47 @@ The reference's unit tests cover several of these. Unit tests are not conformanc
 4. **`HANDOVER.md` and `REPORT.md` describe 0.1.** The handover is updated on this branch. The report is left as history; 0.2 has no equivalent statement of what is unverified.
 5. **`attempts-complete` still behaves exactly like `partial`.** 0.2 states this outright. The level carries no information a consumer can use.
 
+## Findings from the dry run
+
+An independent implementation was built from the consolidated text on 22 December 2026. See [dryrun/2026-12-22](dryrun/2026-12-22/README.md). It passed all 31 cases on its first run and agreed with the reference on 32 of 33 further inputs.
+
+### Wording faults, fixed in the consolidated text
+
+| Section | Fault |
+| --- | --- |
+| 3 | "Exactly three members" contradicted the fixture members `title`, `origin` and `expected` |
+| 4.1 | `inputEvents` shown as part of `batch` when the schema makes it optional |
+| 4.1 | Unclear that `availableAt` before `occurredAt` invalidates the record |
+| 8.1 | The literal `missing` strings were not given |
+| 8.1, 8.5 | Unclear that rival bindings and rival receipts with different IDs are not listed in `conflicts`. This caused the one divergence from the reference |
+| 8.2 | `value` comes from `effect.value` |
+| 9.3 | Only rule 1 entries carry `receipt`, one entry per rival receipt |
+
+### Specification questions that need a decision
+
+These are not wording. Each is behaviour the reference has today.
+
+1. **Excluding late records hides conflicts.** Admission drops a record that is not yet available before it looks for conflicts. A second payload under an existing receipt ID, dated after the cutoff, is ignored, and the first is used as clean evidence up to `produced`. In legacy form the availability time is `occurredAt`, which the producer writes. Confirmed on case 16 with a later rival payload added: the answer stays `produced` with no conflict listed.
+2. **`availableAt` is part of a receipt's identity.** The same receipt relayed by two paths with different `availableAt` values is a conflict and is set aside. Confirmed on B05: the count drops from exactly 2 to at least 1.
+3. **An observation conflict cannot be identified in an `effects` answer.** The entry is `{reason: "conflicting observations"}` with no ID, and the answer schema has no member for one. Two such conflicts give two identical entries.
+4. **The schemas do not enforce the timestamp rules.** `format: date-time` is an annotation by default, and where enforced it is looser than section 5. An implementer using a standard validator accepts timestamps the text forbids.
+5. **`bundle.v2` rejects every native fixture,** because fixtures carry `title`, `origin` and `expected`.
+6. **Section 7 says a consumer names what is missing for the next grade.** The answer format gives an output-level `missing` in two situations only.
+7. **`"expired"` and `"pending"` are time words used for position ranges,** and `"expired"` collides with `"declaration expired or not yet made"`.
+8. **Number handling is unstated:** whether `1` and `1.0` are the same content, and what happens to integers above 2^53. A consumer in a language with separate integer and float types may differ.
+9. **String collation for `(type, source, id)` is unstated.** The corpus is ASCII.
+
+### More rules the corpus does not exercise
+
+The agent found two gaps that the table above missed.
+
+- No `effects` case has a receipt without `effect.position`, so placing a receipt by an observed item is never tested.
+- Every timestamp in the corpus ends in `Z` with whole seconds. Offsets, fractional seconds and comparison as instants are never tested.
+
 ## Suggested follow-up
 
-1. Add one conformance case for each row of the second table.
+1. Add one conformance case for each row of the second table. The 33 probes in `dryrun/2026-12-22/differential.py` are a starting point: both implementations already agree on 32 of them.
 2. Assert the reason strings in cases 05 and B06.
 3. Decide each † rule and move it into the normative text.
+4. Decide the nine specification questions above.
+5. Mutation-test the corpus: check which deliberately wrong consumers still pass.

@@ -41,6 +41,8 @@ The earlier draft had three record types and no defined questions. Making the ca
 6. **Two questions are defined,** `trace` and `effects`, with answer shapes. Without them "the expected answer" had no meaning.
 7. **Non-atomic and batch receipts give `contributed` with candidates,** not `related`. The read binding still establishes the version; only the operation link is weak.
 
+8. **The answer format is normative,** in section 6.3. Writing the implementer handover showed that the member names and reason strings the corpus compares against appeared nowhere in the specification.
+
 ## Problems the draft still has
 
 1. **`attempts-complete` does nothing.** With attribution only by explicit receipt, the reference consumer treats it exactly like `partial`. In the recoverability checker it resolves ownership of shared references. Either an attempt record is added so the level has meaning, or the level is removed.

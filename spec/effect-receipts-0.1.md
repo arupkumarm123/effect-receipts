@@ -177,6 +177,74 @@ The answer gives `atLeast`, `exact`, the `coverage` level used, the attributed `
 
 Whether two effects for one operation is a duplicate is a business rule and is not answered here.
 
+### 6.3 Answer reference
+
+Member names and the strings below are normative for draft 0.1. The corpus compares against them.
+
+**`trace` answer**
+
+| Member | Present | Value |
+| --- | --- | --- |
+| `ask` | Always | `"trace"` |
+| `grade` | Always | The output's grade |
+| `reads` | Always | One entry per read of the binding, in the binding's order. Empty when the path stops at the output |
+| `conflicts` | Always | Conflicting record IDs that affected the answer, each `{type, source, id}` |
+| `stopsAt` | When no single usable binding exists | `"output"` |
+| `binding`, `producedBy` | When a binding was used | The binding's `id` and `producedBy` |
+| `missing` | When something would raise the output's grade | `["read-binding.v1"]` or `["complete membership"]` |
+| `reason` | When bindings conflict | `"conflicting read bindings for this output"` |
+
+Each entry in `reads` has `source`, `record`, `version` and `grade`, plus:
+
+| Read grade | Extra members |
+| --- | --- |
+| `produced` | `operation`, `attempt`, `receipt` (the receipt's `id`), `corroborated`, and `inputEvent` and `value` when the receipt has them |
+| `contributed`, no receipt | `missing: "effect-receipt.v1"` |
+| `contributed`, batch receipt | `candidates` (the batch operations), `missing: "per-effect receipt"` |
+| `contributed`, non-atomic receipt | `candidates` (the one operation), `missing: "atomic effect-receipt.v1"` |
+| `unknown`, rival or conflicting receipts | `reason: "conflicting receipts for this record version"` |
+| `unknown`, contradicted | `reason: "receipt contradicted by an observation"`, `contradiction: {observation, field}` |
+
+**`effects` answer**
+
+| Member | Value |
+| --- | --- |
+| `ask` | `"effects"` |
+| `operation` | As asked |
+| `coverage` | The level used: `partial`, `attempts-complete` or `settled` |
+| `atLeast` | Number of attributed effects |
+| `exact` | An integer, or `null` |
+| `effects` | Attributed effects, ascending by `at`. Each has `record`, `version`, `at`, `attempt`, `receipt` |
+| `ambiguous` | Ambiguous effects, ascending by `at`. Each has a `reason`, and `record`, `version`, `at` where known |
+| `ambiguousCount` | Length of `ambiguous` |
+| `uncovered` | Ranges not covered, ascending. Each has `from`, `through`, `reason` |
+| `conflicts` | Conflicting receipt IDs with a variant in scope |
+
+| `ambiguous` reason | When |
+| --- | --- |
+| `"observed effect with no receipt"` | An observed item in scope has no receipt. Carries `reference` if the item has one |
+| `"batch-level receipt"` | The receipt has `batch` |
+| `"non-atomic receipt"` | The receipt has `atomic: false` |
+| `"receipt contradicted by an observation"` | As in `trace` |
+| `"competing receipts for one record version"` | Two or more receipts name the same record version. One entry per receipt |
+| `"conflicting payloads under one receipt ID"` | An admission conflict with a variant in scope. One entry per conflicting ID, with `receipt` |
+
+| `uncovered` reason | When |
+| --- | --- |
+| `"no declaration"` | No declaration exists for the source and stream |
+| `"declaration expired or not yet made"` | Declarations exist but none is current at `asOf` |
+| `"expired"` | The range lies before a current declaration's interval |
+| `"hole"` | The range lies inside a declared hole |
+| `"pending"` | The range lies after a current declaration's interval |
+
+### 6.4 Rules the cases depend on
+
+1. A contradiction is found only on a member present on both sides. An observation item with no `value` cannot contradict a receipt's `value`.
+2. A receipt with no `effect.position` is placed in the stream by an observation of the same record version in that stream. If there is none, the receipt is outside the scope.
+3. A declaration covers a question when it is current, its interval contains the whole scope and no hole overlaps the scope. If several cover, the highest level applies.
+4. If declarations are current but none covers, `coverage` is `partial` and `uncovered` is computed from the one that leaves the fewest positions uncovered. This tie-break is provisional.
+5. A record matches by `source` as well as by record and version. A receipt from another source never matches.
+
 ## 7. Trust model
 
 Every record is an assertion by its producer. This specification attributes assertions and makes them checkable against each other. It does not make any of them true.

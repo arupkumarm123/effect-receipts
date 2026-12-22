@@ -12,6 +12,7 @@ A draft specification for recording which committed effect belongs to which busi
 | [schemas/](schemas/) | One JSON Schema (draft 2020-12) per record type |
 | [corpus/](corpus/) | Eighteen conformance cases, each a bundle of records, a question and the expected answer |
 | [reference/consumer.py](reference/consumer.py) | A reference consumer. Python 3.11+, standard library only |
+| [HANDOVER.md](HANDOVER.md) | Brief for an independent implementer: what to build, acceptance and what to report back |
 | [REPORT.md](REPORT.md) | Results, what building the corpus changed in the draft, and known limits |
 
 ## Try it

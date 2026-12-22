@@ -1,0 +1,123 @@
+{
+  "title": "ClearFile branch 01: reported row L2 traced to the loan-ledger write",
+  "origin": "clearfile-ai examples/metadata and runtime-provenance loan-L2 scenario",
+  "records": [
+    {
+      "type": "read-binding.v1",
+      "id": "rb-reported-L2",
+      "source": "reporting-export",
+      "output": {
+        "digest": "sha256:ad1ed0b18c05a27672b96eb21765fbe9bd3755d2b16715a7626588d2494bd37f",
+        "record": "L2",
+        "column": "balance"
+      },
+      "producedBy": "export-2026-06-30/a1",
+      "reads": [
+        {
+          "source": "loan-ledger",
+          "record": "ledger/L2",
+          "version": 701
+        }
+      ],
+      "transform": {
+        "unit": "INR",
+        "filter": "branch = 01"
+      }
+    },
+    {
+      "type": "effect-receipt.v1",
+      "id": "rcpt-L2-701",
+      "source": "loan-ledger",
+      "operation": {
+        "id": "loan-L2",
+        "revision": 1
+      },
+      "attempt": "loan-loader/a1",
+      "effect": {
+        "commit": "tx-701",
+        "record": "ledger/L2",
+        "version": 701,
+        "value": 260,
+        "position": {
+          "stream": "ledger/loans",
+          "at": 701
+        }
+      },
+      "inputEvent": {
+        "source": "rp-loans",
+        "id": "loan-L2"
+      },
+      "occurredAt": "2026-06-30T18:00:02Z",
+      "atomic": true,
+      "resolved": {
+        "build": "b17",
+        "config": "fee-in-principal=on"
+      }
+    },
+    {
+      "type": "observation.v1",
+      "id": "obs-ledger",
+      "source": "loan-ledger",
+      "observer": "ledger-cdc",
+      "stream": "ledger/loans",
+      "observedAt": "2026-07-01T01:00:00Z",
+      "items": [
+        {
+          "record": "ledger/L2",
+          "version": 701,
+          "at": 701,
+          "commit": "tx-701",
+          "value": 260
+        }
+      ]
+    },
+    {
+      "type": "coverage-declaration.v1",
+      "id": "cov-ledger",
+      "source": "loan-ledger",
+      "declaredBy": "ledger-owner",
+      "scope": {
+        "stream": "ledger/loans"
+      },
+      "interval": {
+        "from": 1,
+        "through": 701
+      },
+      "level": "settled",
+      "observedAt": "2026-07-01T02:00:00Z",
+      "expires": "2026-07-31T00:00:00Z",
+      "basis": "source-owned row count reconciled against capture"
+    }
+  ],
+  "question": {
+    "ask": "trace",
+    "output": {
+      "digest": "sha256:ad1ed0b18c05a27672b96eb21765fbe9bd3755d2b16715a7626588d2494bd37f",
+      "record": "L2",
+      "column": "balance"
+    },
+    "asOf": "2026-07-04T00:00:00Z"
+  },
+  "expected": {
+    "grade": "produced",
+    "producedBy": "export-2026-06-30/a1",
+    "reads": [
+      {
+        "record": "ledger/L2",
+        "version": 701,
+        "grade": "produced",
+        "operation": {
+          "id": "loan-L2",
+          "revision": 1
+        },
+        "attempt": "loan-loader/a1",
+        "inputEvent": {
+          "source": "rp-loans",
+          "id": "loan-L2"
+        },
+        "value": 260,
+        "corroborated": true
+      }
+    ]
+  }
+}

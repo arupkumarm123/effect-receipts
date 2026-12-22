@@ -1,0 +1,44 @@
+{
+  "title": "A read binding with no receipt for the version it read",
+  "origin": "clearfile-ai lineage trace without a journal",
+  "records": [
+    {
+      "type": "read-binding.v1",
+      "id": "rb-1",
+      "source": "availability-api",
+      "output": {
+        "digest": "sha256:9c1f0000",
+        "row": 14,
+        "column": "available"
+      },
+      "producedBy": "refresh-F3/a1",
+      "reads": [
+        {
+          "source": "stock-eu",
+          "record": "stock/K7",
+          "version": 52
+        }
+      ]
+    }
+  ],
+  "question": {
+    "ask": "trace",
+    "output": {
+      "digest": "sha256:9c1f0000",
+      "row": 14,
+      "column": "available"
+    },
+    "asOf": "2026-07-02T00:00:00Z"
+  },
+  "expected": {
+    "grade": "contributed",
+    "reads": [
+      {
+        "record": "stock/K7",
+        "version": 52,
+        "grade": "contributed",
+        "missing": "effect-receipt.v1"
+      }
+    ]
+  }
+}

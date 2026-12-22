@@ -1,0 +1,93 @@
+{
+  "title": "A receipt names an input event the system of record does not",
+  "origin": "new case, from the thread-reuse condition in instrumentation-design",
+  "records": [
+    {
+      "type": "read-binding.v1",
+      "id": "rb-1",
+      "source": "availability-api",
+      "output": {
+        "digest": "sha256:9c1f0000",
+        "row": 14,
+        "column": "available"
+      },
+      "producedBy": "refresh-F3/a1",
+      "reads": [
+        {
+          "source": "stock-eu",
+          "record": "stock/K7",
+          "version": 52
+        }
+      ]
+    },
+    {
+      "type": "effect-receipt.v1",
+      "id": "rcpt-m2",
+      "source": "stock-eu",
+      "operation": {
+        "id": "shipment-41/line-2",
+        "revision": 1
+      },
+      "attempt": "worker-6/a2",
+      "effect": {
+        "commit": "tx-702",
+        "record": "stock/K7",
+        "version": 52,
+        "value": 90,
+        "position": {
+          "stream": "stock_movements/west",
+          "at": 52
+        }
+      },
+      "inputEvent": {
+        "source": "dispatch",
+        "id": "e17"
+      },
+      "occurredAt": "2026-06-30T18:00:02Z",
+      "atomic": true
+    },
+    {
+      "type": "observation.v1",
+      "id": "obs-1",
+      "source": "stock-eu",
+      "observer": "cdc-reader",
+      "stream": "stock_movements/west",
+      "observedAt": "2026-07-01T01:00:00Z",
+      "items": [
+        {
+          "record": "stock/K7",
+          "version": 52,
+          "at": 52,
+          "commit": "tx-702",
+          "value": 90,
+          "inputEvent": {
+            "source": "adjustments",
+            "id": "e84"
+          }
+        }
+      ]
+    }
+  ],
+  "question": {
+    "ask": "trace",
+    "output": {
+      "digest": "sha256:9c1f0000",
+      "row": 14,
+      "column": "available"
+    },
+    "asOf": "2026-07-02T00:00:00Z"
+  },
+  "expected": {
+    "grade": "unknown",
+    "reads": [
+      {
+        "grade": "unknown",
+        "reason": "receipt contradicted by an observation",
+        "contradiction": {
+          "observation": "obs-1",
+          "field": "inputEvent"
+        }
+      }
+    ]
+  }
+}

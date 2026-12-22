@@ -1,0 +1,31 @@
+{
+  "title": "A reply was lost and nothing has been observed at the provider",
+  "origin": "recoverability-checker LangGraph replay exercise",
+  "records": [],
+  "question": {
+    "ask": "effects",
+    "operation": {
+      "id": "create-ticket/operation-1",
+      "revision": 1
+    },
+    "scope": {
+      "source": "tickets/account-1",
+      "stream": "tickets",
+      "from": 1,
+      "through": 10
+    },
+    "asOf": "2026-07-02T00:00:00Z"
+  },
+  "expected": {
+    "coverage": "partial",
+    "atLeast": 0,
+    "exact": null,
+    "uncovered": [
+      {
+        "from": 1,
+        "through": 10,
+        "reason": "no declaration"
+      }
+    ]
+  }
+}

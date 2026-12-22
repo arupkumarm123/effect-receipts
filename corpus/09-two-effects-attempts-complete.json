@@ -1,0 +1,84 @@
+{
+  "title": "Two effects are attributed while writes may still settle",
+  "origin": "recoverability-checker booking audit, attempts-complete mode",
+  "records": [
+    {
+      "type": "effect-receipt.v1",
+      "id": "rcpt-t1",
+      "source": "tickets/account-1",
+      "operation": {
+        "id": "create-ticket/operation-1",
+        "revision": 1
+      },
+      "attempt": "run-1/call-1",
+      "effect": {
+        "commit": "ticket-1",
+        "record": "ticket/1",
+        "version": 1,
+        "position": {
+          "stream": "tickets",
+          "at": 1
+        }
+      },
+      "occurredAt": "2026-06-30T18:00:02Z",
+      "atomic": true
+    },
+    {
+      "type": "effect-receipt.v1",
+      "id": "rcpt-t2",
+      "source": "tickets/account-1",
+      "operation": {
+        "id": "create-ticket/operation-1",
+        "revision": 1
+      },
+      "attempt": "run-1/call-2",
+      "effect": {
+        "commit": "ticket-2",
+        "record": "ticket/2",
+        "version": 1,
+        "position": {
+          "stream": "tickets",
+          "at": 2
+        }
+      },
+      "occurredAt": "2026-06-30T18:00:02Z",
+      "atomic": true
+    },
+    {
+      "type": "coverage-declaration.v1",
+      "id": "cov-1",
+      "source": "tickets/account-1",
+      "declaredBy": "application-owner",
+      "scope": {
+        "stream": "tickets"
+      },
+      "interval": {
+        "from": 1,
+        "through": 10
+      },
+      "level": "attempts-complete",
+      "observedAt": "2026-07-01T02:00:00Z",
+      "expires": "2026-07-31T00:00:00Z",
+      "basis": "source-owned row count reconciled against capture"
+    }
+  ],
+  "question": {
+    "ask": "effects",
+    "operation": {
+      "id": "create-ticket/operation-1",
+      "revision": 1
+    },
+    "scope": {
+      "source": "tickets/account-1",
+      "stream": "tickets",
+      "from": 1,
+      "through": 10
+    },
+    "asOf": "2026-07-02T00:00:00Z"
+  },
+  "expected": {
+    "coverage": "attempts-complete",
+    "atLeast": 2,
+    "exact": null
+  }
+}

@@ -1,0 +1,99 @@
+{
+  "title": "An output has no read binding",
+  "origin": "new case, from the legacy-system guidance in runtime-provenance",
+  "records": [
+    {
+      "type": "effect-receipt.v1",
+      "id": "rcpt-m1",
+      "source": "stock-eu",
+      "operation": {
+        "id": "shipment-41/line-2",
+        "revision": 1
+      },
+      "attempt": "worker-6/a1",
+      "effect": {
+        "commit": "tx-701",
+        "record": "stock/K7",
+        "version": 51,
+        "value": 95,
+        "position": {
+          "stream": "stock_movements/west",
+          "at": 51
+        }
+      },
+      "inputEvent": {
+        "source": "dispatch",
+        "id": "e17"
+      },
+      "occurredAt": "2026-06-30T18:00:02Z",
+      "atomic": true
+    },
+    {
+      "type": "effect-receipt.v1",
+      "id": "rcpt-m2",
+      "source": "stock-eu",
+      "operation": {
+        "id": "shipment-41/line-2",
+        "revision": 1
+      },
+      "attempt": "worker-6/a2",
+      "effect": {
+        "commit": "tx-702",
+        "record": "stock/K7",
+        "version": 52,
+        "value": 90,
+        "position": {
+          "stream": "stock_movements/west",
+          "at": 52
+        }
+      },
+      "inputEvent": {
+        "source": "dispatch",
+        "id": "e17"
+      },
+      "occurredAt": "2026-06-30T18:00:02Z",
+      "atomic": true
+    },
+    {
+      "type": "observation.v1",
+      "id": "obs-1",
+      "source": "stock-eu",
+      "observer": "cdc-reader",
+      "stream": "stock_movements/west",
+      "observedAt": "2026-07-01T01:00:00Z",
+      "items": [
+        {
+          "record": "stock/K7",
+          "version": 51,
+          "at": 51,
+          "commit": "tx-701",
+          "value": 95
+        },
+        {
+          "record": "stock/K7",
+          "version": 52,
+          "at": 52,
+          "commit": "tx-702",
+          "value": 90
+        }
+      ]
+    }
+  ],
+  "question": {
+    "ask": "trace",
+    "output": {
+      "digest": "sha256:9c1f0000",
+      "row": 14,
+      "column": "available"
+    },
+    "asOf": "2026-07-02T00:00:00Z"
+  },
+  "expected": {
+    "grade": "unknown",
+    "stopsAt": "output",
+    "missing": [
+      "read-binding.v1"
+    ],
+    "reads": []
+  }
+}

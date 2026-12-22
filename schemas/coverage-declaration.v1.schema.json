@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:effect-receipts:schema:coverage-declaration.v1.schema.json",
+  "title": "Coverage declaration",
+  "description": "An attributed assertion that the records for one stream are complete over an interval.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "type",
+    "id",
+    "source",
+    "declaredBy",
+    "scope",
+    "interval",
+    "level",
+    "observedAt",
+    "expires"
+  ],
+  "properties": {
+    "type": {
+      "const": "coverage-declaration.v1"
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
+    },
+    "declaredBy": {
+      "type": "string",
+      "minLength": 1
+    },
+    "scope": {
+      "type": "object",
+      "required": [
+        "stream"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "stream": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "interval": {
+      "type": "object",
+      "required": [
+        "from",
+        "through"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "from": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "through": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "level": {
+      "enum": [
+        "partial",
+        "attempts-complete",
+        "settled"
+      ]
+    },
+    "observedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "expires": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "holes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "from",
+          "through"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "through": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "basis": {
+      "type": "string"
+    }
+  }
+}

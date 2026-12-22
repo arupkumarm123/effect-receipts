@@ -1,0 +1,87 @@
+{
+  "title": "One transaction consumed several events and wrote several rows",
+  "origin": "new case, from the batch-safety rule in instrumentation-design",
+  "records": [
+    {
+      "type": "read-binding.v1",
+      "id": "rb-1",
+      "source": "availability-api",
+      "output": {
+        "digest": "sha256:9c1f0000",
+        "row": 14,
+        "column": "available"
+      },
+      "producedBy": "refresh-F3/a1",
+      "reads": [
+        {
+          "source": "stock-eu",
+          "record": "stock/K7",
+          "version": 52
+        }
+      ]
+    },
+    {
+      "type": "effect-receipt.v1",
+      "id": "rcpt-batch-52",
+      "source": "stock-eu",
+      "batch": {
+        "operations": [
+          {
+            "id": "shipment-41/line-2",
+            "revision": 1
+          },
+          {
+            "id": "shipment-42/line-1",
+            "revision": 1
+          }
+        ],
+        "inputEvents": [
+          {
+            "source": "dispatch",
+            "id": "e17"
+          },
+          {
+            "source": "dispatch",
+            "id": "e18"
+          }
+        ]
+      },
+      "attempt": "worker-6/b1",
+      "effect": {
+        "commit": "tx-702",
+        "record": "stock/K7",
+        "version": 52
+      },
+      "occurredAt": "2026-06-30T18:00:02Z",
+      "atomic": true
+    }
+  ],
+  "question": {
+    "ask": "trace",
+    "output": {
+      "digest": "sha256:9c1f0000",
+      "row": 14,
+      "column": "available"
+    },
+    "asOf": "2026-07-02T00:00:00Z"
+  },
+  "expected": {
+    "grade": "contributed",
+    "reads": [
+      {
+        "grade": "contributed",
+        "missing": "per-effect receipt",
+        "candidates": [
+          {
+            "id": "shipment-41/line-2",
+            "revision": 1
+          },
+          {
+            "id": "shipment-42/line-1",
+            "revision": 1
+          }
+        ]
+      }
+    ]
+  }
+}

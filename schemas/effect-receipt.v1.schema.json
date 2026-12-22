@@ -1,0 +1,215 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:effect-receipts:schema:effect-receipt.v1.schema.json",
+  "title": "Effect receipt",
+  "description": "Binds one committed effect to its operation, attempt and input. Written in the same transaction as the effect.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "type",
+    "id",
+    "source",
+    "attempt",
+    "effect",
+    "occurredAt",
+    "atomic"
+  ],
+  "oneOf": [
+    {
+      "required": [
+        "operation"
+      ]
+    },
+    {
+      "required": [
+        "batch"
+      ]
+    }
+  ],
+  "properties": {
+    "type": {
+      "const": "effect-receipt.v1"
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
+    },
+    "operation": {
+      "$ref": "#/$defs/operation"
+    },
+    "batch": {
+      "type": "object",
+      "required": [
+        "operations"
+      ],
+      "additionalProperties": false,
+      "description": "Batch-level link. The effect belongs to one of these operations; the pairing is not recorded.",
+      "properties": {
+        "operations": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "$ref": "#/$defs/operation"
+          }
+        },
+        "inputEvents": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/event"
+          }
+        }
+      }
+    },
+    "attempt": {
+      "type": "string",
+      "minLength": 1
+    },
+    "effect": {
+      "type": "object",
+      "required": [
+        "commit",
+        "record",
+        "version"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "commit": {
+          "type": "string",
+          "minLength": 1
+        },
+        "record": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": [
+            "integer",
+            "string"
+          ]
+        },
+        "value": {
+          "$ref": "#/$defs/scalar"
+        },
+        "position": {
+          "$ref": "#/$defs/position"
+        }
+      }
+    },
+    "inputEvent": {
+      "$ref": "#/$defs/event"
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "atomic": {
+      "type": "boolean",
+      "description": "True only if the receipt was written in the same transaction as the effect."
+    },
+    "inputs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/recordVersion"
+      }
+    },
+    "resolved": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    }
+  },
+  "$defs": {
+    "operation": {
+      "type": "object",
+      "required": [
+        "id",
+        "revision"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "event": {
+      "type": "object",
+      "required": [
+        "source",
+        "id"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "type": "string",
+          "minLength": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "recordVersion": {
+      "type": "object",
+      "required": [
+        "source",
+        "record",
+        "version"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "type": "string",
+          "minLength": 1
+        },
+        "record": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": [
+            "integer",
+            "string"
+          ]
+        }
+      }
+    },
+    "position": {
+      "type": "object",
+      "required": [
+        "stream",
+        "at"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "stream": {
+          "type": "string",
+          "minLength": 1
+        },
+        "at": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "scalar": {
+      "type": [
+        "integer",
+        "string",
+        "boolean",
+        "null"
+      ]
+    }
+  }
+}

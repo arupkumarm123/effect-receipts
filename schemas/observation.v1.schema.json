@@ -1,0 +1,112 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:effect-receipts:schema:observation.v1.schema.json",
+  "title": "Observation",
+  "description": "A reading of record versions in one stream, taken by a named observer independent of the producer.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "type",
+    "id",
+    "source",
+    "observer",
+    "stream",
+    "observedAt",
+    "items"
+  ],
+  "properties": {
+    "type": {
+      "const": "observation.v1"
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
+    },
+    "observer": {
+      "type": "string",
+      "minLength": 1
+    },
+    "stream": {
+      "type": "string",
+      "minLength": 1
+    },
+    "observedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "record",
+          "version",
+          "at"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "record": {
+            "type": "string",
+            "minLength": 1
+          },
+          "version": {
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "at": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "commit": {
+            "type": "string",
+            "minLength": 1
+          },
+          "value": {
+            "$ref": "#/$defs/scalar"
+          },
+          "inputEvent": {
+            "$ref": "#/$defs/event"
+          },
+          "reference": {
+            "type": "string",
+            "description": "A provider correlation value. Never sufficient to attribute an effect."
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "event": {
+      "type": "object",
+      "required": [
+        "source",
+        "id"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "type": "string",
+          "minLength": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "scalar": {
+      "type": [
+        "integer",
+        "string",
+        "boolean",
+        "null"
+      ]
+    }
+  }
+}

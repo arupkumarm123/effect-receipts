@@ -8,12 +8,14 @@ A draft specification for recording which committed effect belongs to which busi
 
 | Path | What it holds |
 | --- | --- |
+| [Draft 0.2, consolidated](spec/effect-receipts-0.2-consolidated.md) | Draft 0.2 as one document, for implementers |
 | [Draft 0.2](spec/effect-receipts-0.2.md) | Current contract, profile, semantic rules and producer tests |
 | [Draft 0.1](spec/effect-receipts-0.1.md) | Base vocabulary, questions and answer tables |
 | [schemas/](schemas/) | Draft 2020-12 records, bundle, question and answer schemas |
 | [corpus/](corpus/) | 31 conformance cases, each a bundle of records, a question and the expected answer |
 | [reference/consumer.py](reference/consumer.py) | A reference consumer. Python 3.11+, standard library only |
-| [HANDOVER.md](HANDOVER.md) | Original 0.1 independent implementation brief |
+| [HANDOVER.md](HANDOVER.md) | Brief for an independent implementer of 0.2 |
+| [CONSOLIDATION-NOTES.md](CONSOLIDATION-NOTES.md) | Rules the corpus does not test, and inconsistencies found while consolidating |
 | [REPORT.md](REPORT.md) | Historical report on 0.1 |
 
 ## Try it

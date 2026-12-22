@@ -1,6 +1,6 @@
 # Handover for implementers
 
-You are being asked to implement draft 0.1 of the effect receipts specification, independently, and to report where it was unclear. The second part matters as much as the first. This draft has had one author. Your implementation is its first outside test.
+You are being asked to implement draft 0.2 of the effect receipts specification, independently, and to report where it was unclear. The second part matters as much as the first. This draft has had one author. Your implementation is its first outside test.
 
 Everything here is synthetic and private. Do not publish or share it.
 
@@ -14,10 +14,10 @@ The specification defines four small records that upstream systems emit, and the
 
 | File | Use |
 | --- | --- |
-| `spec/effect-receipts-0.1.md` | The specification. Sections 3 to 6 are what you implement |
+| `spec/effect-receipts-0.2-consolidated.md` | The specification, in one document. Sections 3 to 10 are what you implement |
 | `schemas/*.schema.json` | JSON Schema, draft 2020-12, for each record type |
-| `corpus/*.json` | Eighteen cases. Each has `records`, a `question` and the `expected` answer |
-| `REPORT.md` | Known problems. Read it so you do not spend time on gaps already found |
+| `corpus/*.json` | 31 cases. Each has `records`, a `question` and the `expected` answer. 25 are in legacy form and 6 in native form |
+| `CONSOLIDATION-NOTES.md` | Known problems, including rules the corpus does not test. Read it so you do not spend time on gaps already found |
 | `reference/` | The author's implementation. **Do not open it until you have finished** |
 
 The last row is the one rule of this exercise. If you read the reference first, the test shows only that two programs agree. Its tests are in the same folder and are covered by the same rule.
@@ -37,43 +37,45 @@ Use any language. A consumer in a language other than Python is more useful, bec
 
 ### Input
 
-One JSON file with three members.
+One JSON file. A native case also has `format`; a legacy case does not. Section 3 of the specification explains the two forms.
 
 ```json
 {
+  "format": "effect-receipts/0.2",
   "records": [ ],
   "question": { "ask": "trace" },
   "expected": { }
 }
 ```
 
-Your program reads `records` and `question` and produces an answer. It must not read `expected`.
+Your program reads `format`, `records` and `question` and produces an answer. It must not read `expected`.
 
 ### What to implement
 
-1. **Admission**, section 4. Validate every record against its schema. Refuse the whole bundle if one is invalid. Collapse identical records. Set conflicting payloads under one ID aside.
-2. **The `trace` question**, section 6.1.
-3. **The `effects` question**, section 6.2.
-4. **The answer format**, section 6.3, and the rules in section 6.4.
+1. **Document and record checks**, sections 3 and 4. Validate every record against its schema and the semantic checks. Refuse the whole document if anything is invalid.
+2. **Time and admission**, sections 5 and 6. Exclude records not yet available at the cutoff, collapse identical records and set conflicts aside.
+3. **The `trace` question**, section 8.
+4. **The `effects` question**, section 9.
+5. **The answer format**, section 10.
 
 ### Acceptance
 
 Your consumer passes when all of these hold.
 
-1. For each of the eighteen cases, every member of `expected` appears in your answer with the same value. Lists match by position and length. Members of your answer that `expected` does not mention are ignored.
+1. For each of the 31 cases, every member of `expected` appears in your answer with the same value. Lists match by position and length. Members of your answer that `expected` does not mention are ignored.
 2. Reversing `records`, or appending a second copy of every record, changes no answer.
 3. A bundle with one invalid record produces no answer and a non-zero exit. Try a receipt with `atomic` removed, with an unknown member added, and with both `operation` and `batch`.
 4. `null` and `0` are different. An `exact` of `null` must not satisfy an expected `0`, or the reverse.
 
-Ten of the eighteen cases expect an abstention. If your consumer answers more confidently than `expected` on any case, that is a failure, even if the answer looks reasonable.
+Many of the cases expect an abstention. If your consumer answers more confidently than `expected` on any case, that is a failure, even if the answer looks reasonable.
 
 ### Suggested order
 
-Start with case 18, then 16, 14, 13, 17 and 15. That covers `trace`. Then 08, 02, 03 and 01 for `effects`, and the rest in any order.
+Start with the legacy cases. Case 18, then 16, 14, 13, 17 and 15 cover `trace`. Then 08, 02, 03 and 01 for `effects`, and the rest of 01 to 18. Then A01 to A07 for aggregates, and B01 to B06 for the native form.
 
 ## Role B: build a producer
 
-No producer conformance test exists in this draft. The acceptance below is the proposed minimum, and your experience will shape the real one.
+Section 12 of the specification lists the producer exercises. No automated producer test exists. The acceptance below is the working minimum, and your experience will shape the real one.
 
 ### Scenario
 
@@ -114,6 +116,7 @@ Do not invent behaviour for these. Note where you hit them.
 | --- | --- |
 | No record for an attempt that committed nothing | A failed or abandoned attempt leaves no trace |
 | `attempts-complete` behaves like `partial` | Implement it as the specification states. It is likely to change |
+| Rules the corpus does not test | Listed in `CONSOLIDATION-NOTES.md`. Implement them from the text and say which you could not check |
 | No question for "all versions of one record" | You cannot ask whether a later write happened before a cutoff |
 | Input event payloads are not carried | A trace gives the event's identity, not its contents |
 | Sender authentication, signing and transport | Out of scope. Read files |
@@ -126,7 +129,7 @@ Do not invent behaviour for these. Note where you hit them.
 3. **An ambiguity log.** One line for every point where you had to guess, reread, or look at `expected` to find out what the specification meant. Give the section and what you assumed. Format:
 
    ```
-   6.2 rule 4 | unclear whether a contradicted receipt also counts as "observed with no receipt" | assumed no
+   9.5 | unclear whether a contradicted receipt also counts as "observed with no receipt" | assumed no
    ```
 
 4. **Anything you think is wrong,** as distinct from unclear.

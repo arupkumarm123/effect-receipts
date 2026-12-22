@@ -2,28 +2,30 @@
 
 A draft specification for recording which committed effect belongs to which business operation, and how far that can be shown. It exists so that a system such as a regulatory reporting tool can trace a reported value back to the write that produced it and locate a discrepancy.
 
-**Status: private working draft 0.1.** One author, no external implementer, no independent validation. All data is synthetic. Do not publish or circulate without clearing it first.
+**Private working draft 0.2.** Runtime Provenance is the first producer. Cross-vendor validation remains open. All data is synthetic. Do not publish or circulate without clearing it first.
 
 ## Contents
 
 | Path | What it holds |
 | --- | --- |
-| [spec/effect-receipts-0.1.md](spec/effect-receipts-0.1.md) | The specification: vocabulary, four record types, claim grades, questions and answers |
-| [schemas/](schemas/) | One JSON Schema (draft 2020-12) per record type |
-| [corpus/](corpus/) | Eighteen conformance cases, each a bundle of records, a question and the expected answer |
+| [Draft 0.2](spec/effect-receipts-0.2.md) | Current contract, profile, semantic rules and producer tests |
+| [Draft 0.1](spec/effect-receipts-0.1.md) | Base vocabulary, questions and answer tables |
+| [schemas/](schemas/) | Draft 2020-12 records, bundle, question and answer schemas |
+| [corpus/](corpus/) | 31 conformance cases, each a bundle of records, a question and the expected answer |
 | [reference/consumer.py](reference/consumer.py) | A reference consumer. Python 3.11+, standard library only |
-| [HANDOVER.md](HANDOVER.md) | Brief for an independent implementer: what to build, acceptance and what to report back |
-| [REPORT.md](REPORT.md) | Results, what building the corpus changed in the draft, and known limits |
+| [HANDOVER.md](HANDOVER.md) | Original 0.1 independent implementation brief |
+| [REPORT.md](REPORT.md) | Historical report on 0.1 |
 
 ## Try it
 
 ```sh
 python3 reference/consumer.py corpus/16-clearfile-branch-01.json
+python3 reference/consumer.py corpus/B01-native-aggregate.json
 python3 reference/consumer.py --check corpus/
 python3 -m unittest discover -s reference -v
 ```
 
-The first command traces one reported cell to a ledger write and prints the grade for each link. The second checks all eighteen cases. Exit code 0 means an answer was produced, including `unknown`. Exit code 2 means the input could not be checked.
+The first command traces one reported cell to a ledger write and prints the grade for each link. The second evaluates a native aggregate. The third checks the corpus. Exit code 0 means an answer was produced, including `unknown`. Exit code 2 means the input could not be checked.
 
 ## The four records
 
@@ -47,4 +49,12 @@ An exact count, or absence, needs a `settled` coverage declaration that is curre
 
 ## Conformance
 
-A consumer conforms to draft 0.1 if it returns the expected answer for every case in `corpus/`. Ten of the eighteen cases expect an abstention. No producer conformance test exists yet.
+Run the checks above with Python 3.11 or newer. Install `jsonschema[format]>=4.23,<5` for the additional independent schema validation. The reference CLI uses only the standard library.
+
+The corpus retains all 18 original fixtures, adds seven multi-record tests and six native cases. The native wire document includes only `format`, `records` and `question`. Fixtures carry separate test metadata. Run the following against a private [Runtime Provenance](https://github.com/arupkumarm123/runtime-provenance) capture, substituting its local path.
+
+```sh
+python3 reference/consumer.py --jsonl /path/to/effects.jsonl
+```
+
+The result has one answer per line. Preserve the original queries and evidence when archiving results. See [producer tests and release boundaries](spec/effect-receipts-0.2.md#6-producer-tests).

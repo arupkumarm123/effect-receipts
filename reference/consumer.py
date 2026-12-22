@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reference consumer for effect-receipts draft 0.1. Python 3.11+, standard library only.
+"""Reference consumer for effect-receipts draft 0.2. Python 3.11+, standard library only.
 
     python3 reference/consumer.py corpus/16-clearfile-branch-01.json
     python3 reference/consumer.py --check corpus/
@@ -17,6 +17,7 @@ This is a conformance aid for synthetic bundles, not production code.
 """
 import argparse
 import json
+import re
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -24,7 +25,10 @@ from pathlib import Path
 SCHEMAS = Path(__file__).resolve().parent.parent / "schemas"
 GRADES = ("unknown", "related", "contributed", "produced")
 LEVELS = ("partial", "attempts-complete", "settled")
-TYPES = ("effect-receipt.v1", "read-binding.v1", "coverage-declaration.v1", "observation.v1")
+LEGACY = ("effect-receipt.v1", "read-binding.v1", "coverage-declaration.v1", "observation.v1")
+NATIVE = ("effect-receipt.v2", "read-binding.v2", *LEGACY[2:])
+TYPES = tuple(dict.fromkeys(LEGACY + NATIVE))
+FORMAT = "effect-receipts/0.2"
 
 
 class Invalid(ValueError):
@@ -34,6 +38,9 @@ class Invalid(ValueError):
 # --- admission ---------------------------------------------------------------
 
 def _time(text):
+    if not isinstance(text, str) or not re.fullmatch(
+            r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])", text):
+        raise Invalid("Expected RFC 3339 timestamp with up to six fractional digits")
     try:
         value = datetime.fromisoformat(text.replace("Z", "+00:00"))
     except (ValueError, AttributeError) as exc:
@@ -51,7 +58,7 @@ def _is(kind, value):
 
 
 def _valid(schema, value, root, path="$"):
-    """A small JSON Schema subset: enough for the four record schemas."""
+    """Validate the keywords used in the record, question and answer schemas."""
     if "$ref" in schema:
         return _valid(root["$defs"][schema["$ref"].rsplit("/", 1)[1]], value, root, path)
     if "const" in schema and value != schema["const"]:
@@ -104,7 +111,39 @@ def _schema(kind):
     return json.loads((SCHEMAS / f"{kind}.schema.json").read_text(encoding="utf-8"))
 
 
-def admit(records):
+def _key(value):
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
+
+
+def _semantics(record):
+    kind = record["type"]
+    if kind.startswith("read-binding"):
+        size = len(record["reads"])
+        if kind == "read-binding.v1":
+            if size > 1 and "membership" not in record:
+                raise Invalid("Legacy multi-read output needs membership")
+        else:
+            mode = record["kind"]
+            if (mode == "aggregate") != ("membership" in record):
+                raise Invalid("Only aggregates require membership")
+            if (mode == "scalar" and size != 1) or (mode == "join" and size < 2):
+                raise Invalid("Inconsistent read cardinality")
+        if len({_key(r) for r in record["reads"]}) != size:
+            raise Invalid("Repeated read identity")
+    if kind == "effect-receipt.v2" and _time(record["availableAt"]) < _time(record["occurredAt"]):
+        raise Invalid("Receipt available before commit")
+    if kind == "coverage-declaration.v1":
+        span = record["interval"]
+        if span["from"] > span["through"] or _time(record["observedAt"]) >= _time(record["expires"]):
+            raise Invalid("Invalid declaration interval or lifetime")
+        end = span["from"] - 1
+        for hole in sorted(record.get("holes", []), key=lambda x: x["from"]):
+            if not end < hole["from"] <= hole["through"] <= span["through"]:
+                raise Invalid("Overlapping, reversed or out-of-range coverage hole")
+            end = hole["through"]
+
+
+def admit(records, *, native=None, as_of=None):
     """Validate, collapse identical redeliveries and set conflicting IDs aside.
 
     Returns (records by type, conflicts). A conflict is two different payloads
@@ -113,21 +152,28 @@ def admit(records):
     """
     if not isinstance(records, list):
         raise Invalid("records must be an array")
-    schemas = {kind: _schema(kind) for kind in TYPES}
+    types = TYPES if native is None else NATIVE if native else LEGACY
+    schemas = {kind: _schema(kind) for kind in types}
     seen = {}
     for i, record in enumerate(records):
         kind = record.get("type") if isinstance(record, dict) else None
-        if kind not in schemas:
+        if not isinstance(kind, str) or kind not in schemas:
             raise Invalid(f"records[{i}]: unknown type {kind!r}")
         _valid(schemas[kind], record, schemas[kind], f"records[{i}]")
-        variants = seen.setdefault((kind, record["source"], record["id"]), [])
-        if record not in variants:
-            variants.append(record)
+        _semantics(record)
+        if as_of is not None:
+            available = record.get("availableAt", record.get("observedAt", record.get("occurredAt")))
+            if available and _time(available) > as_of:
+                continue
+        variants = seen.setdefault((kind, record["source"], record["id"]), {})
+        variants[_key(record)] = record
     by_type = {kind: [] for kind in TYPES}
     conflicts = {}
-    for key, variants in sorted(seen.items()):
+    for key, indexed in sorted(seen.items()):
+        variants = list(indexed.values())
         if len(variants) == 1:
-            by_type[key[0]].append(variants[0])
+            row = variants[0]
+            by_type[key[0]].append(row)
         else:
             conflicts[key] = variants
     return by_type, conflicts
@@ -135,6 +181,16 @@ def admit(records):
 
 def _conflict_id(key):
     return {"type": key[0], "source": key[1], "id": key[2]}
+
+
+def _reused(rows):
+    contexts = {}
+    for row in rows:
+        identity = (row["source"], row["attempt"])
+        context = _key([row.get("operation"), row.get("batch"), row.get("inputEvent"),
+                        row["effect"]["commit"]])
+        contexts.setdefault(identity, set()).add(context)
+    return {identity for identity, values in contexts.items() if len(values) > 1}
 
 
 # --- shared checks -----------------------------------------------------------
@@ -155,7 +211,7 @@ def _contradiction(receipt, observations, as_of):
                 continue
             pairs = (("commit", item, effect), ("value", item, effect), ("inputEvent", item, receipt))
             for name, seen, claimed in pairs:
-                if name in seen and name in claimed and seen[name] != claimed[name]:
+                if name in seen and name in claimed and _key(seen[name]) != _key(claimed[name]):
                     return {"observation": obs["id"], "field": name}
     return None
 
@@ -169,30 +225,44 @@ def _corroborated(receipt, observations, as_of):
 
 # --- trace -------------------------------------------------------------------
 
-def trace(by_type, conflicts, question):
+def trace(by_type, conflicts, question, *, native=False, future=()):
     """Follow one output back to record versions, then to operations."""
     output, as_of = question["output"], _time(question["asOf"])
+    effect_type, binding_type = (NATIVE if native else LEGACY)[:2]
+    def matches(row):
+        return (question.get("source", row["source"]) == row["source"]
+                and _key(row["output"]) == _key(output))
     touched = [_conflict_id(k) for k, v in conflicts.items()
-               if k[0] == "read-binding.v1" and any(r["output"] == output for r in v)]
-    bindings = [r for r in by_type["read-binding.v1"] if r["output"] == output]
+               if k[0] == binding_type and any(map(matches, v))]
+    bindings = [r for r in by_type[binding_type] if matches(r)]
     if touched or len(bindings) > 1:
         return {"ask": "trace", "grade": "unknown", "stopsAt": "output", "reads": [],
                 "reason": "conflicting read bindings for this output", "conflicts": touched}
     if not bindings:
         return {"ask": "trace", "grade": "unknown", "stopsAt": "output", "reads": [],
-                "missing": ["read-binding.v1"], "conflicts": []}
+                "missing": [binding_type], "conflicts": []}
     binding, reads, used = bindings[0], [], []
+    reused = _reused(by_type[effect_type])
     for read in binding["reads"]:
         where = (read["source"], read["record"], read["version"])
         entry = {"source": where[0], "record": where[1], "version": where[2]}
         clash = [_conflict_id(k) for k, v in conflicts.items()
-                 if k[0] == "effect-receipt.v1" and any(_same_effect(r, *where) for r in v)]
-        receipts = [r for r in by_type["effect-receipt.v1"] if _same_effect(r, *where)]
+                 if k[0] == effect_type and any(_same_effect(r, *where) for r in v)]
+        obs_clash = [_conflict_id(k) for k, v in conflicts.items()
+                     if k[0] == "observation.v1" and k[1] == where[0]
+                     and any((i["record"], i["version"]) == where[1:] for r in v for i in r["items"])]
+        receipts = [r for r in by_type[effect_type] if _same_effect(r, *where)]
+        used.extend(clash + obs_clash)
         if clash or len(receipts) > 1:
             entry.update(grade="unknown", reason="conflicting receipts for this record version")
-            used.extend(clash)
+        elif obs_clash:
+            entry.update(grade="unknown", reason="conflicting observations for this record version")
+        elif receipts and (where[0], receipts[0]["attempt"]) in reused:
+            entry.update(grade="unknown", reason="reused attempt")
+        elif not receipts and any(_same_effect(r, *where) for r in future):
+            entry.update(grade="unknown", reason="commit after cutoff")
         elif not receipts:
-            entry.update(grade="contributed", missing="effect-receipt.v1")
+            entry.update(grade="contributed", missing=effect_type)
         else:
             receipt = receipts[0]
             against = _contradiction(receipt, by_type["observation.v1"], as_of)
@@ -204,7 +274,7 @@ def trace(by_type, conflicts, question):
                              missing="per-effect receipt")
             elif not receipt["atomic"]:
                 entry.update(grade="contributed", candidates=[receipt["operation"]],
-                             missing="atomic effect-receipt.v1")
+                             missing="atomic " + effect_type)
             else:
                 entry.update(grade="produced", operation=receipt["operation"], attempt=receipt["attempt"],
                              receipt=receipt["id"],
@@ -216,7 +286,7 @@ def trace(by_type, conflicts, question):
         reads.append(entry)
     grade = min((r["grade"] for r in reads), key=GRADES.index)
     result = {"ask": "trace", "grade": grade, "binding": binding["id"], "producedBy": binding["producedBy"],
-              "reads": reads, "conflicts": used}
+              "reads": reads, "conflicts": _ordered(used)}
     if binding.get("membership", {"complete": True})["complete"] is False:
         # Listed members did contribute, but the output is not fully explained.
         result["grade"] = min(grade, "related", key=GRADES.index)
@@ -254,7 +324,11 @@ def _coverage(declarations, scope, as_of):
     return "partial", gaps(best)
 
 
-def effects(by_type, conflicts, question):
+def _ordered(items):
+    return [_conflict_id(k) for k in sorted({(i["type"], i["source"], i["id"]) for i in items})]
+
+
+def effects(by_type, conflicts, question, *, native=False):
     """Count the committed effects attributed to one operation in one stream."""
     wanted, scope, as_of = question["operation"], question["scope"], _time(question["asOf"])
     if scope["from"] > scope["through"]:
@@ -265,7 +339,9 @@ def effects(by_type, conflicts, question):
                 and scope["from"] <= position["at"] <= scope["through"])
 
     def is_wanted(operation):
-        return operation["id"] == wanted["id"] and operation["revision"] == wanted.get("revision", operation["revision"])
+        return (operation.get("source", scope["source"]) == wanted.get("source", scope["source"])
+                and operation["id"] == wanted["id"]
+                and operation["revision"] == wanted.get("revision", operation["revision"]))
 
     level, uncovered = _coverage(by_type["coverage-declaration.v1"], scope, as_of)
 
@@ -285,10 +361,14 @@ def effects(by_type, conflicts, question):
         item = observed.get((effect["record"], effect["version"])) if receipt["source"] == scope["source"] else None
         return item["at"] if item else None
 
-    in_stream = [(r, placed(r)) for r in by_type["effect-receipt.v1"]]
+    effect_type = NATIVE[0] if native else LEGACY[0]
+    reused = _reused(by_type[effect_type])
+    in_stream = [(r, placed(r)) for r in by_type[effect_type]]
     in_stream = [(r, at) for r, at in in_stream if at is not None]
     per_key = {}
-    for receipt, _ in in_stream:
+    for receipt in by_type[effect_type]:
+        if receipt["source"] != scope["source"]:
+            continue
         key = (receipt["effect"]["record"], receipt["effect"]["version"])
         per_key[key] = per_key.get(key, 0) + 1
     found, ambiguous, handled = {}, [], set()
@@ -298,6 +378,8 @@ def effects(by_type, conflicts, question):
         handled.add(key)
         if per_key[key] > 1:
             ambiguous.append(dict(entry, reason="competing receipts for one record version", receipt=receipt["id"]))
+        elif (receipt["source"], receipt["attempt"]) in reused:
+            ambiguous.append(dict(entry, reason="reused attempt"))
         elif "batch" in receipt:
             ambiguous.append(dict(entry, reason="batch-level receipt"))
         elif not receipt["atomic"]:
@@ -307,23 +389,45 @@ def effects(by_type, conflicts, question):
         elif is_wanted(receipt["operation"]):
             found[key] = dict(entry, attempt=receipt["attempt"], receipt=receipt["id"])
     touched = []
+    contested = set()
     for key, variants in conflicts.items():
-        if key[0] == "effect-receipt.v1" and any(placed(r) is not None for r in variants):
+        if key[1] != scope["source"]:
+            continue
+        if key[0] == effect_type and any(placed(r) is not None or
+                (r["effect"]["record"], r["effect"]["version"]) in handled for r in variants):
             touched.append(_conflict_id(key))
             ambiguous.append({"reason": "conflicting payloads under one receipt ID", "receipt": key[2]})
-            handled.update((r["effect"]["record"], r["effect"]["version"]) for r in variants)
+            contested.update((r["effect"]["record"], r["effect"]["version"]) for r in variants)
+            for r in variants:
+                found.pop((r["effect"]["record"], r["effect"]["version"]), None)
+        if key[0] == "coverage-declaration.v1" and any(
+                r["scope"]["stream"] == scope["stream"] and r["interval"]["from"] <= scope["through"]
+                and r["interval"]["through"] >= scope["from"] and as_of < _time(r["expires"]) for r in variants):
+            touched.append(_conflict_id(key))
+            level = "partial"
+            uncovered = [{"from": scope["from"], "through": scope["through"], "reason": "conflicting declarations"}]
+        if key[0] == "observation.v1":
+            affected = {(i["record"], i["version"]) for r in variants for i in r["items"]
+                        if (i["record"], i["version"]) in handled or
+                        (r["stream"] == scope["stream"] and scope["from"] <= i["at"] <= scope["through"])}
+            if affected:
+                touched.append(_conflict_id(key))
+                for version in affected:
+                    found.pop(version, None)
+                contested.update(affected)
+                ambiguous.append({"reason": "conflicting observations"})
     for key, item in observed.items():
-        if key not in handled:
+        if key not in handled and key not in contested:
             entry = {"record": key[0], "version": key[1], "at": item["at"], "reason": "observed effect with no receipt"}
             if "reference" in item:
                 entry["reference"] = item["reference"]
             ambiguous.append(entry)
     ambiguous.sort(key=lambda e: (e.get("at", -1), str(e.get("record", "")), e.get("receipt", "")))
     listed = sorted(found.values(), key=lambda e: e["at"])
-    exact = len(listed) if level == "settled" and not ambiguous else None
+    exact = len(listed) if level == "settled" and not ambiguous and not touched else None
     return {"ask": "effects", "operation": wanted, "coverage": level, "atLeast": len(listed), "exact": exact,
             "effects": listed, "ambiguous": ambiguous, "ambiguousCount": len(ambiguous),
-            "uncovered": uncovered, "conflicts": touched}
+            "uncovered": uncovered, "conflicts": _ordered(touched)}
 
 
 # --- entry points ------------------------------------------------------------
@@ -331,16 +435,27 @@ def effects(by_type, conflicts, question):
 def answer(case):
     if not isinstance(case, dict) or not isinstance(case.get("question"), dict):
         raise Invalid("A case needs records and a question")
-    by_type, conflicts = admit(case.get("records"))
     question = case["question"]
+    native = "format" in case
+    if native and (case["format"] != FORMAT or set(case) - {"format", "records", "question", "title", "expected", "origin"}):
+        raise Invalid("Unsupported bundle format or field")
+    schema = _schema("question.v2")
+    _valid(schema, question, schema, "question")
+    if native and "source" not in question.get("operation", question):
+        raise Invalid("Missing source namespace")
+    as_of = _time(question["asOf"])
+    by_type, conflicts = admit(case.get("records"), native=native, as_of=as_of)
     try:
         if question.get("ask") == "trace":
-            return trace(by_type, conflicts, question)
-        if question.get("ask") == "effects":
-            return effects(by_type, conflicts, question)
+            future = [r for r in case["records"] if "effect" in r and _time(r["occurredAt"]) > as_of]
+            result = trace(by_type, conflicts, question, native=native, future=future)
+        else:
+            result = effects(by_type, conflicts, question, native=native)
+        schema = _schema("answer.v2")
+        _valid(schema, result, schema, "answer")
+        return result
     except (KeyError, TypeError) as exc:
         raise Invalid(f"Malformed question: {exc}") from exc
-    raise Invalid("question.ask must be trace or effects")
 
 
 def contains(actual, expected):
@@ -353,14 +468,20 @@ def contains(actual, expected):
     return type(actual) is type(expected) and actual == expected
 
 
-def load(path):
+def decode(text):
     def pairs(items):
         keys = [k for k, _ in items]
         if len(set(keys)) != len(keys):
             raise Invalid("Duplicate JSON member")
         return dict(items)
+    def reject(value):
+        raise Invalid(f"Invalid number {value}")
+    return json.loads(text, object_pairs_hook=pairs, parse_constant=reject)
+
+
+def load(path):
     try:
-        return json.loads(Path(path).read_text(encoding="utf-8"), object_pairs_hook=pairs)
+        return decode(Path(path).read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         raise Invalid(f"Cannot read {path}: {exc}") from exc
 
@@ -368,20 +489,37 @@ def load(path):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("path", type=Path, help="A case file, or a corpus directory with --check")
-    parser.add_argument("--check", action="store_true", help="Compare every case with its expected answer")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true", help="Compare every case with its expected answer")
+    mode.add_argument("--jsonl", action="store_true", help="Answer a file of native bundles, one per line")
     args = parser.parse_args(argv)
     try:
+        if args.jsonl:
+            results = []
+            with args.path.open(encoding="utf-8") as stream:
+                for line in stream:
+                    bundle = decode(line)
+                    if not isinstance(bundle, dict) or set(bundle) != {"format", "records", "question"}:
+                        raise Invalid("Expected a native bundle")
+                    results.append(json.dumps(answer(bundle), sort_keys=True))
+            if not results:
+                raise Invalid("No bundles")
+            print("\n".join(results))
+            return 0
         if not args.check:
             print(json.dumps(answer(load(args.path)), indent=2))
             return 0
         failed = 0
-        for path in sorted(args.path.glob("*.json")):
+        paths = sorted(args.path.glob("*.json"))
+        if not paths:
+            raise Invalid("No conformance cases")
+        for path in paths:
             case = load(path)
             ok = contains(answer(case), case["expected"])
             failed += not ok
             print(f"{'pass' if ok else 'FAIL'}  {path.stem}")
         return 1 if failed else 0
-    except Invalid as exc:
+    except (OSError, ValueError, KeyError, RecursionError) as exc:
         print(f"invalid input: {exc}", file=sys.stderr)
         return 2
 

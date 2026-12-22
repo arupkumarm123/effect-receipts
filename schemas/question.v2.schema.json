@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:effect-receipts:schema:question.v2.schema.json",
+  "$defs": {
+    "scalar": {
+      "type": [
+        "integer",
+        "string",
+        "boolean",
+        "null"
+      ]
+    }
+  },
+  "oneOf": [
+    {
+      "type": "object",
+      "required": [
+        "ask",
+        "asOf",
+        "output"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "ask": {
+          "const": "trace"
+        },
+        "asOf": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1
+        },
+        "output": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "$ref": "#/$defs/scalar"
+          },
+          "description": "Identity of the output, for example a file digest with row and column, or a response ID."
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "ask",
+        "asOf",
+        "operation",
+        "scope"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "ask": {
+          "const": "effects"
+        },
+        "asOf": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "operation": {
+          "type": "object",
+          "required": [
+            "id"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "source": {
+              "type": "string",
+              "minLength": 1
+            },
+            "revision": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "scope": {
+          "type": "object",
+          "required": [
+            "source",
+            "stream",
+            "from",
+            "through"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "source": {
+              "type": "string",
+              "minLength": 1
+            },
+            "stream": {
+              "type": "string",
+              "minLength": 1
+            },
+            "from": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "through": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      }
+    }
+  ]
+}

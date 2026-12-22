@@ -1,0 +1,411 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:effect-receipts:schema:answer.v2.schema.json",
+  "$defs": {
+    "scalar": {
+      "type": [
+        "integer",
+        "string",
+        "boolean",
+        "null"
+      ]
+    },
+    "event": {
+      "type": "object",
+      "required": [
+        "source",
+        "id"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "type": "string",
+          "minLength": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "op": {
+      "type": "object",
+      "required": [
+        "id",
+        "revision"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  },
+  "oneOf": [
+    {
+      "type": "object",
+      "required": [
+        "ask",
+        "grade",
+        "reads",
+        "conflicts"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "ask": {
+          "const": "trace"
+        },
+        "grade": {
+          "enum": [
+            "unknown",
+            "related",
+            "contributed",
+            "produced"
+          ]
+        },
+        "reads": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "source",
+              "record",
+              "version",
+              "grade"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "source": {
+                "type": "string",
+                "minLength": 1
+              },
+              "record": {
+                "type": "string",
+                "minLength": 1
+              },
+              "version": {
+                "type": [
+                  "string",
+                  "integer"
+                ]
+              },
+              "grade": {
+                "enum": [
+                  "unknown",
+                  "related",
+                  "contributed",
+                  "produced"
+                ]
+              },
+              "receipt": {
+                "type": "string",
+                "minLength": 1
+              },
+              "attempt": {
+                "type": "string",
+                "minLength": 1
+              },
+              "operation": {
+                "$ref": "#/$defs/op"
+              },
+              "inputEvent": {
+                "$ref": "#/$defs/event"
+              },
+              "corroborated": {
+                "type": "boolean"
+              },
+              "value": {
+                "$ref": "#/$defs/scalar"
+              },
+              "candidates": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/op"
+                }
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1
+              },
+              "missing": {
+                "type": "string",
+                "minLength": 1
+              },
+              "contradiction": {
+                "type": "object",
+                "required": [
+                  "observation",
+                  "field"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "observation": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "field": {
+                    "enum": [
+                      "commit",
+                      "inputEvent",
+                      "value"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "conflicts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "type",
+              "source",
+              "id"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "type": "string",
+                "minLength": 1
+              },
+              "source": {
+                "type": "string",
+                "minLength": 1
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "stopsAt": {
+          "const": "output"
+        },
+        "binding": {
+          "type": "string",
+          "minLength": 1
+        },
+        "producedBy": {
+          "type": "string",
+          "minLength": 1
+        },
+        "missing": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "ask",
+        "operation",
+        "coverage",
+        "atLeast",
+        "exact",
+        "effects",
+        "ambiguous",
+        "ambiguousCount",
+        "uncovered",
+        "conflicts"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "ask": {
+          "const": "effects"
+        },
+        "operation": {
+          "type": "object",
+          "required": [
+            "id"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "source": {
+              "type": "string",
+              "minLength": 1
+            },
+            "revision": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "coverage": {
+          "enum": [
+            "partial",
+            "attempts-complete",
+            "settled"
+          ]
+        },
+        "atLeast": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "exact": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "effects": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "record",
+              "version",
+              "at",
+              "attempt",
+              "receipt"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "record": {
+                "type": "string",
+                "minLength": 1
+              },
+              "version": {
+                "type": [
+                  "string",
+                  "integer"
+                ]
+              },
+              "at": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "attempt": {
+                "type": "string",
+                "minLength": 1
+              },
+              "receipt": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "ambiguous": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "reason"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "reason": {
+                "type": "string",
+                "minLength": 1
+              },
+              "record": {
+                "type": "string",
+                "minLength": 1
+              },
+              "version": {
+                "type": [
+                  "string",
+                  "integer"
+                ]
+              },
+              "at": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "receipt": {
+                "type": "string",
+                "minLength": 1
+              },
+              "reference": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "ambiguousCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "uncovered": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "from",
+              "through",
+              "reason"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "reason": {
+                "type": "string",
+                "minLength": 1
+              },
+              "from": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "through": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        },
+        "conflicts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "type",
+              "source",
+              "id"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "type": "string",
+                "minLength": 1
+              },
+              "source": {
+                "type": "string",
+                "minLength": 1
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:effect-receipts:schema:bundle.v2.schema.json",
+  "type": "object",
+  "required": [
+    "format",
+    "records",
+    "question"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "format": {
+      "const": "effect-receipts/0.2"
+    },
+    "records": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "urn:effect-receipts:schema:effect-receipt.v2.schema.json"
+          },
+          {
+            "$ref": "urn:effect-receipts:schema:read-binding.v2.schema.json"
+          },
+          {
+            "$ref": "urn:effect-receipts:schema:coverage-declaration.v1.schema.json"
+          },
+          {
+            "$ref": "urn:effect-receipts:schema:observation.v1.schema.json"
+          }
+        ]
+      }
+    },
+    "question": {
+      "$ref": "urn:effect-receipts:schema:question.v2.schema.json",
+      "oneOf": [
+        {
+          "properties": {
+            "ask": {
+              "const": "trace"
+            }
+          },
+          "required": [
+            "source"
+          ]
+        },
+        {
+          "properties": {
+            "ask": {
+              "const": "effects"
+            },
+            "operation": {
+              "required": [
+                "source"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}

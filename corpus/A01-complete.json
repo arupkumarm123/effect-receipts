@@ -1,0 +1,116 @@
+{
+  "title": "Complete membership with both writes attributed",
+  "origin": "Private interoperability review, invented records",
+  "records": [
+    {
+      "type": "read-binding.v1",
+      "id": "read-01",
+      "source": "mock-bank-a/export",
+      "producedBy": "export-01",
+      "output": {
+        "source": "mock-bank-a/export",
+        "report": "R01",
+        "period": "2026-06-30",
+        "cell": "branch-01"
+      },
+      "reads": [
+        {
+          "source": "mock-bank-a/ledger",
+          "record": "A",
+          "version": 1
+        },
+        {
+          "source": "mock-bank-a/ledger",
+          "record": "B",
+          "version": 1
+        }
+      ],
+      "membership": {
+        "complete": true
+      }
+    },
+    {
+      "type": "effect-receipt.v1",
+      "id": "receipt-A",
+      "source": "mock-bank-a/ledger",
+      "operation": {
+        "id": "posting-A",
+        "revision": 1
+      },
+      "attempt": "try-A",
+      "effect": {
+        "record": "A",
+        "version": 1,
+        "commit": "txn-A",
+        "value": 100
+      },
+      "occurredAt": "2026-06-30T16:00:00Z",
+      "atomic": true
+    },
+    {
+      "type": "effect-receipt.v1",
+      "id": "receipt-B",
+      "source": "mock-bank-a/ledger",
+      "operation": {
+        "id": "posting-B",
+        "revision": 1
+      },
+      "attempt": "try-B",
+      "effect": {
+        "record": "B",
+        "version": 1,
+        "commit": "txn-B",
+        "value": 260
+      },
+      "occurredAt": "2026-06-30T16:00:00Z",
+      "atomic": true
+    }
+  ],
+  "question": {
+    "ask": "trace",
+    "output": {
+      "source": "mock-bank-a/export",
+      "report": "R01",
+      "period": "2026-06-30",
+      "cell": "branch-01"
+    },
+    "asOf": "2026-07-01T00:00:00Z"
+  },
+  "expected": {
+    "ask": "trace",
+    "grade": "produced",
+    "binding": "read-01",
+    "producedBy": "export-01",
+    "reads": [
+      {
+        "source": "mock-bank-a/ledger",
+        "record": "A",
+        "version": 1,
+        "grade": "produced",
+        "receipt": "receipt-A",
+        "operation": {
+          "id": "posting-A",
+          "revision": 1
+        },
+        "attempt": "try-A",
+        "value": 100,
+        "corroborated": false
+      },
+      {
+        "source": "mock-bank-a/ledger",
+        "record": "B",
+        "version": 1,
+        "grade": "produced",
+        "receipt": "receipt-B",
+        "operation": {
+          "id": "posting-B",
+          "revision": 1
+        },
+        "attempt": "try-B",
+        "value": 260,
+        "corroborated": false
+      }
+    ],
+    "conflicts": []
+  }
+}

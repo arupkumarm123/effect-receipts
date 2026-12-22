@@ -1,0 +1,124 @@
+{
+  "title": "Two writes for one operation",
+  "origin": "Synthetic interoperability tests",
+  "records": [
+    {
+      "type": "observation.v1",
+      "id": "obs-1",
+      "source": "stock-eu",
+      "observer": "cdc-reader",
+      "stream": "stock_movements/west",
+      "observedAt": "2026-07-01T01:00:00Z",
+      "items": [
+        {
+          "record": "stock/K7",
+          "version": 51,
+          "at": 51,
+          "commit": "tx-701",
+          "value": 95
+        },
+        {
+          "record": "stock/K7",
+          "version": 52,
+          "at": 52,
+          "commit": "tx-702",
+          "value": 90
+        }
+      ]
+    },
+    {
+      "type": "coverage-declaration.v1",
+      "id": "cov-1",
+      "source": "stock-eu",
+      "declaredBy": "stock-team/ledger-owner",
+      "scope": {
+        "stream": "stock_movements/west"
+      },
+      "interval": {
+        "from": 1,
+        "through": 100
+      },
+      "level": "settled",
+      "observedAt": "2026-07-01T02:00:00Z",
+      "expires": "2026-07-31T00:00:00Z",
+      "basis": "source-owned row count reconciled against capture"
+    },
+    {
+      "type": "effect-receipt.v2",
+      "id": "rcpt-m1",
+      "source": "stock-eu",
+      "operation": {
+        "id": "shipment-41/line-2",
+        "revision": 1,
+        "source": "stock-eu/orders"
+      },
+      "attempt": "worker-6/a1",
+      "effect": {
+        "commit": "tx-701",
+        "record": "stock/K7",
+        "version": 51,
+        "value": 95,
+        "position": {
+          "stream": "stock_movements/west",
+          "at": 51
+        }
+      },
+      "inputEvent": {
+        "source": "dispatch",
+        "id": "e17"
+      },
+      "occurredAt": "2026-06-30T18:00:02Z",
+      "atomic": true,
+      "availableAt": "2026-06-30T18:00:02Z"
+    },
+    {
+      "type": "effect-receipt.v2",
+      "id": "rcpt-m2",
+      "source": "stock-eu",
+      "operation": {
+        "id": "shipment-41/line-2",
+        "revision": 1,
+        "source": "stock-eu/orders"
+      },
+      "attempt": "worker-6/a2",
+      "effect": {
+        "commit": "tx-702",
+        "record": "stock/K7",
+        "version": 52,
+        "value": 90,
+        "position": {
+          "stream": "stock_movements/west",
+          "at": 52
+        }
+      },
+      "inputEvent": {
+        "source": "dispatch",
+        "id": "e17"
+      },
+      "occurredAt": "2026-06-30T18:00:02Z",
+      "atomic": true,
+      "availableAt": "2026-06-30T18:00:02Z"
+    }
+  ],
+  "question": {
+    "ask": "effects",
+    "operation": {
+      "id": "shipment-41/line-2",
+      "revision": 1,
+      "source": "stock-eu/orders"
+    },
+    "scope": {
+      "source": "stock-eu",
+      "stream": "stock_movements/west",
+      "from": 1,
+      "through": 100
+    },
+    "asOf": "2026-07-02T00:00:00Z"
+  },
+  "expected": {
+    "coverage": "settled",
+    "atLeast": 2,
+    "exact": 2
+  },
+  "format": "effect-receipts/0.2"
+}

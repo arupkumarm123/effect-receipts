@@ -1,0 +1,143 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:effect-receipts:schema:read-binding.v2.schema.json",
+  "title": "Read binding",
+  "description": "States which record versions an output was produced from.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "type",
+    "id",
+    "source",
+    "output",
+    "producedBy",
+    "reads",
+    "availableAt",
+    "kind"
+  ],
+  "properties": {
+    "type": {
+      "const": "read-binding.v2"
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
+    },
+    "output": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "$ref": "#/$defs/scalar"
+      },
+      "description": "Identity of the output, for example a file digest with row and column, or a response ID."
+    },
+    "producedBy": {
+      "type": "string",
+      "minLength": 1
+    },
+    "reads": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/recordVersion"
+      }
+    },
+    "membership": {
+      "type": "object",
+      "required": [
+        "complete"
+      ],
+      "additionalProperties": false,
+      "description": "For an aggregate. complete is true only if reads lists every contributing member.",
+      "properties": {
+        "complete": {
+          "type": "boolean"
+        },
+        "selector": {
+          "type": "string"
+        },
+        "snapshot": {
+          "type": "string"
+        }
+      }
+    },
+    "transform": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "availableAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "kind": {
+      "enum": [
+        "scalar",
+        "aggregate",
+        "join"
+      ]
+    }
+  },
+  "$defs": {
+    "recordVersion": {
+      "type": "object",
+      "required": [
+        "source",
+        "record",
+        "version"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "type": "string",
+          "minLength": 1
+        },
+        "record": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": [
+            "integer",
+            "string"
+          ]
+        }
+      }
+    },
+    "scalar": {
+      "type": [
+        "integer",
+        "string",
+        "boolean",
+        "null"
+      ]
+    }
+  },
+  "oneOf": [
+    {
+      "properties": {
+        "kind": {
+          "const": "aggregate"
+        }
+      },
+      "required": [
+        "membership"
+      ]
+    },
+    {
+      "properties": {
+        "kind": {
+          "enum": [
+            "scalar",
+            "join"
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,100 @@
+{
+  "title": "Native complete aggregate",
+  "origin": "Synthetic interoperability tests",
+  "records": [
+    {
+      "type": "read-binding.v2",
+      "id": "read-01",
+      "source": "mock-bank-a/export",
+      "producedBy": "export-01",
+      "output": {
+        "source": "mock-bank-a/export",
+        "report": "R01",
+        "period": "2026-06-30",
+        "cell": "branch-01"
+      },
+      "reads": [
+        {
+          "source": "mock-bank-a/ledger",
+          "record": "A",
+          "version": 1
+        },
+        {
+          "source": "mock-bank-a/ledger",
+          "record": "B",
+          "version": 1
+        }
+      ],
+      "membership": {
+        "complete": true
+      },
+      "availableAt": "2026-07-01T00:00:00Z",
+      "kind": "aggregate"
+    },
+    {
+      "type": "effect-receipt.v2",
+      "id": "receipt-A",
+      "source": "mock-bank-a/ledger",
+      "operation": {
+        "id": "posting-A",
+        "revision": 1,
+        "source": "mock-bank-a/ledger/orders"
+      },
+      "attempt": "try-A",
+      "effect": {
+        "record": "A",
+        "version": 1,
+        "commit": "txn-A",
+        "value": 100
+      },
+      "occurredAt": "2026-06-30T16:00:00Z",
+      "atomic": true,
+      "availableAt": "2026-06-30T16:00:00Z"
+    },
+    {
+      "type": "effect-receipt.v2",
+      "id": "receipt-B",
+      "source": "mock-bank-a/ledger",
+      "operation": {
+        "id": "posting-B",
+        "revision": 1,
+        "source": "mock-bank-a/ledger/orders"
+      },
+      "attempt": "try-B",
+      "effect": {
+        "record": "B",
+        "version": 1,
+        "commit": "txn-B",
+        "value": 260
+      },
+      "occurredAt": "2026-06-30T16:00:00Z",
+      "atomic": true,
+      "availableAt": "2026-06-30T16:00:00Z"
+    }
+  ],
+  "question": {
+    "ask": "trace",
+    "output": {
+      "source": "mock-bank-a/export",
+      "report": "R01",
+      "period": "2026-06-30",
+      "cell": "branch-01"
+    },
+    "asOf": "2026-07-01T00:00:00Z",
+    "source": "mock-bank-a/export"
+  },
+  "expected": {
+    "grade": "produced",
+    "reads": [
+      {
+        "grade": "produced",
+        "value": 100
+      },
+      {
+        "grade": "produced",
+        "value": 260
+      }
+    ]
+  },
+  "format": "effect-receipts/0.2"
+}

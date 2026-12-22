@@ -30,7 +30,7 @@ def without(data, kind, record_id=None):
 
 class Corpus(unittest.TestCase):
     def test_every_case_returns_its_expected_answer(self):
-        self.assertEqual(len(CORPUS), 18)
+        self.assertGreaterEqual(len(CORPUS), 25)
         for path in CORPUS:
             with self.subTest(case=path.stem):
                 data = consumer.load(path)

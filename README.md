@@ -49,6 +49,8 @@ An exact count, or absence, needs a `settled` coverage declaration that is curre
 
 ## Conformance
 
+Run the [architecture boundary checks](architecture/README.md) on the full checkout. CI runs them before the existing suites.
+
 Run the checks above with Python 3.11 or newer. Install `jsonschema[format]>=4.23,<5` for the additional independent schema validation. The reference CLI uses only the standard library.
 
 The corpus retains all 18 original fixtures, adds seven multi-record tests and six native cases. The native wire document includes only `format`, `records` and `question`. Fixtures carry separate test metadata. Run the following against a private [Runtime Provenance](https://github.com/arupkumarm123/runtime-provenance) capture, substituting its local path.

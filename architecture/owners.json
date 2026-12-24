@@ -1,0 +1,101 @@
+{
+  "adapters": [],
+  "bindings": {
+    "reference/consumer.py": [
+      "FORMAT",
+      "GRADES",
+      "LEVELS",
+      "TYPES",
+      "LEGACY",
+      "NATIVE",
+      "SCHEMAS"
+    ]
+  },
+  "concrete": [
+    "Repository",
+    "Catalogue",
+    "Database",
+    "Cursor",
+    "Runtime",
+    "Postgres",
+    "Desk",
+    "Remote",
+    "LiveDesk",
+    "ReviewLogic"
+  ],
+  "dependencies": {
+    "reference/consumer.py": [
+      "argparse",
+      "datetime.datetime",
+      "json",
+      "pathlib.Path",
+      "re",
+      "sys"
+    ]
+  },
+  "dispatch": [
+    "reference/consumer.py"
+  ],
+  "exclude": [
+    "reference/test_native.py",
+    "reference/test_consumer.py"
+  ],
+  "forbidden": {},
+  "functions": {},
+  "include": [
+    "reference/**/*.py",
+    "reference/**/*.sql",
+    "schemas/**/*.json",
+    "corpus/**/*.json",
+    "*.py"
+  ],
+  "loaders": [],
+  "maps": {},
+  "owners": {
+    "corpus/01-identical-movements-no-bindings.json": "Specification",
+    "corpus/02-receipts-on-each-movement.json": "Specification",
+    "corpus/03-rolled-back-attempt.json": "Specification",
+    "corpus/04-redelivered-and-reordered.json": "Specification",
+    "corpus/05-changed-payload-under-one-id.json": "Specification",
+    "corpus/06-lost-reply-no-observation.json": "Specification",
+    "corpus/07-empty-lookup-partial.json": "Specification",
+    "corpus/08-empty-lookup-settled.json": "Specification",
+    "corpus/09-two-effects-attempts-complete.json": "Specification",
+    "corpus/10-expired-declaration.json": "Specification",
+    "corpus/11-shared-provider-reference.json": "Specification",
+    "corpus/12-position-outside-interval.json": "Specification",
+    "corpus/13-batch-commit.json": "Specification",
+    "corpus/14-output-without-read-binding.json": "Specification",
+    "corpus/15-stale-context-receipt.json": "Specification",
+    "corpus/16-clearfile-branch-01.json": "Specification",
+    "corpus/17-non-atomic-receipt.json": "Specification",
+    "corpus/18-read-binding-only.json": "Specification",
+    "corpus/A01-complete.json": "Specification",
+    "corpus/A02-missing.json": "Specification",
+    "corpus/A03-incomplete.json": "Specification",
+    "corpus/A04-source.json": "Specification",
+    "corpus/A05-contradicted.json": "Specification",
+    "corpus/A06-late.json": "Specification",
+    "corpus/A07-rival.json": "Specification",
+    "corpus/B01-native-aggregate.json": "Specification",
+    "corpus/B02-future-commit.json": "Specification",
+    "corpus/B03-attempt-reuse.json": "Specification",
+    "corpus/B04-source-selector.json": "Specification",
+    "corpus/B05-native-retry.json": "Specification",
+    "corpus/B06-conflicting-declaration.json": "Specification",
+    "reference/consumer.py": "Consumer",
+    "schemas/answer.v2.schema.json": "Specification",
+    "schemas/bundle.v2.schema.json": "Specification",
+    "schemas/coverage-declaration.v1.schema.json": "Specification",
+    "schemas/effect-receipt.v1.schema.json": "Specification",
+    "schemas/effect-receipt.v2.schema.json": "Specification",
+    "schemas/observation.v1.schema.json": "Specification",
+    "schemas/question.v2.schema.json": "Specification",
+    "schemas/read-binding.v1.schema.json": "Specification",
+    "schemas/read-binding.v2.schema.json": "Specification"
+  },
+  "repositories": {},
+  "selectors": [],
+  "stdlib": [],
+  "tables": {}
+}

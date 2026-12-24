@@ -1,0 +1,27 @@
+{
+  "peers": {},
+  "providers": {},
+  "requires": {},
+  "shapes": {
+    "reference/consumer.py": [
+      "class Invalid(ValueError):",
+      "    ...",
+      "def admit(records, *, native=None, as_of=None):",
+      "    ...",
+      "def trace(by_type, conflicts, question, *, native=False, future=()):",
+      "    ...",
+      "def effects(by_type, conflicts, question, *, native=False):",
+      "    ...",
+      "def answer(case):",
+      "    ...",
+      "def contains(actual, expected):",
+      "    ...",
+      "def decode(text):",
+      "    ...",
+      "def load(path):",
+      "    ...",
+      "def main(argv=None):",
+      "    ..."
+    ]
+  }
+}

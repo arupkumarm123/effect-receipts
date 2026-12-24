@@ -10,9 +10,15 @@ import json
 import os
 from pathlib import Path
 import re
-import subprocess
 import sys
 
+
+if __package__:
+    from . import governance, interfaces
+    from .governance import ratchet, registered
+else:
+    import governance, interfaces
+    from governance import ratchet, registered
 
 ROOT = Path(__file__).resolve().parent.parent
 RULES = ROOT / "architecture"
@@ -70,12 +76,16 @@ class Scan:
     edges: list = field(default_factory=list)
     errors: list = field(default_factory=list)
     uses: set = field(default_factory=set)
+    requests: set = field(default_factory=set)
+    shapes: dict = field(default_factory=dict)
 
     def merge(self, other):
         self.observations.update(other.observations)
         self.edges.extend(other.edges)
         self.errors.extend(other.errors)
         self.uses.update(other.uses)
+        self.requests.update(other.requests)
+        self.shapes.update(other.shapes)
 
 
 def qualify(node, aliases):
@@ -88,6 +98,9 @@ class Source(ast.NodeVisitor):
     def __init__(self, policy, path, result):
         self.policy, self.path, self.result = policy, path, result
         self.owner = policy["owners"][path]
+        self.method_owners = policy.get("methodOwners", {}).get(path, {})
+        self.repositories = policy.get("methodRepositories", {}).get(path, {})
+        self.grants = {}
         self.mod = module(path)
         self.scope = []
         self.conditions = []
@@ -99,8 +112,7 @@ class Source(ast.NodeVisitor):
         # Multiplicity matters. Whitespace, comments and source line numbers do not.
         context = ".".join(self.scope) or "<module>"
         shape = json.dumps([self.conditions, syntax(node) if detail is None else detail])
-        owner = self.policy.get("methodOwners", {}).get(self.path, {}).get(context, self.owner)
-        return (self.path, owner, context, rule, target, digest(shape)[:24])
+        return (self.path, self.owner, context, rule, target, digest(shape)[:24])
 
     def record(self, node, rule, target, detail=None):
         self.result.observations[self.site(node, rule, target, detail)] += 1
@@ -125,9 +137,28 @@ class Source(ast.NodeVisitor):
 
     visit_AsyncFor = visit_For
 
+    def visit_Module(self, node):
+        # Resolve overrides on the scanned source, including in-memory edits.
+        # An absent, shadowed or renamed method must not inherit file permissions.
+        declared = self.method_owners.keys() | self.repositories.keys()
+        if declared:
+            classes = [c for c in node.body if isinstance(c, ast.ClassDef)]
+            names = Counter(c.name for c in classes)
+            methods = Counter(f"{c.name}.{f.name}" for c in classes if names[c.name] == 1
+                              for f in c.body if isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef)))
+            for name in sorted(declared):
+                if methods[name] != 1:
+                    self.result.errors.append(f"{self.path}: missing or ambiguous declared method {name}")
+        self.generic_visit(node)
+
     def visit_FunctionDef(self, node):
         self.scope.append(node.name)
         scope = ".".join(self.scope)
+        # A nested function belongs to the nearest enclosing method. Use this
+        # same owner for dependency checks, SQL, and the recorded fingerprint.
+        old_owner, old_grants = self.owner, self.grants
+        self.owner = self.method_owners.get(scope, self.owner)
+        self.grants = self.repositories.get(scope, self.grants)
         binding = self.policy["functions"].get(self.path, {}).get(scope)
         if binding:
             self.record(node, binding, scope)
@@ -144,6 +175,7 @@ class Source(ast.NodeVisitor):
                 self.record(node.returns, "handle", "return type")
         self.generic_visit(node)
         self.aliases = old
+        self.owner, self.grants = old_owner, old_grants
         self.scope.pop()
 
     visit_AsyncFunctionDef = visit_ClassDef = visit_FunctionDef
@@ -151,6 +183,7 @@ class Source(ast.NodeVisitor):
     def dependency(self, node, name, base, symbol, alias):
         dest = self.local_modules.get(base)
         target = self.policy["owners"].get(dest)
+        self.result.requests.add((self.path, self.owner, name))
         spec = [name, alias.asname]
         if dest and dest != self.path:
             self.result.edges.append((self.mod, base, self.site(node, "cycle", name, spec)))
@@ -195,6 +228,8 @@ class Source(ast.NodeVisitor):
                 prefix = path
                 while prefix and prefix not in self.local_modules:
                     prefix = prefix.rpartition(".")[0]
+                if prefix and path.removeprefix(prefix).count(".") == 1:
+                    self.result.requests.add((self.path, self.owner, path))
                 if prefix and self.policy["owners"][self.local_modules[prefix]] != self.owner:
                     if PRIVATE.search(path):
                         self.record(node, "private", path)
@@ -282,6 +317,13 @@ class Source(ast.NodeVisitor):
             self.record(node, "route", leaf)
         self.generic_visit(node)
 
+    def owns_query(self, table, verb):
+        if self.policy["tables"].get(table) != self.owner:
+            return False
+        if self.method_owners or self.repositories:
+            return verb in self.grants.get(table, ())
+        return self.path in self.policy["repositories"].get(table, ())
+
     def sql(self, node, expr, operation):
         # Unresolved SQL, identifiers, embedded migrations and builders are exact
         # contracts. Only simple static owner queries can pass without review.
@@ -307,8 +349,7 @@ class Source(ast.NodeVisitor):
             if not valid:
                 self.result.errors.append(f"{self.path}:{node.lineno} sql outside collector contract")
         if (literal and names and verb in {"select", "insert", "update", "delete"}
-                and all(owners.get(name) == self.owner and self.path in self.policy["repositories"].get(name, ())
-                        for name in names)
+                and all(self.owns_query(name, verb) for name in names)
                 and not re.search(r"""[,;{}"'/\\]|--|\b(?:call|execute|copy|grant|alter|create|drop)\b""", normalized)):
             return
         names = [f"{name}@{owners[name]}" if name in owners else name for name in names]
@@ -346,23 +387,27 @@ class Source(ast.NodeVisitor):
         self.generic_visit(node)
 
 
-def registered(text):
-    result = Counter()
-    for line in text.splitlines():
-        item = json.loads(line)
-        key = tuple(item["site"])
-        if len(key) != 6 or key in result or type(item["count"]) is not int or item["count"] < 1:
-            raise ValueError(f"Malformed or duplicate boundary {key}")
-        if not item.get("reviewer") or not item.get("review") or not item.get("risk") or not item.get("disposition"):
-            raise ValueError(f"Missing review record {key}")
-        result[key] = item["count"]
-    return result
-
-
 class Checkout:
     def __init__(self):
-        self.policy = policy = json.loads((RULES / "owners.json").read_text())
+        self.policy = policy = governance.parse((RULES / "owners.json").read_text())
+        self.lifecycle = governance.parse((RULES / "lifecycle.json").read_text())
+        policy["_repo"] = self.lifecycle["repository"]
+        markers = {"clearfile-main": "clearfile/operations/storage.py",
+                   "effect-receipts": "reference/consumer.py", "runtime-provenance": "rp_lab/native.py"}
+        if [name for name, path in markers.items() if (ROOT / path).is_file()] != [policy["_repo"]]:
+            raise ValueError("Incorrect architecture repository profile")
+        policy["_interfaces"] = governance.parse((RULES / "interfaces.json").read_text())
+        if (not isinstance(policy["_interfaces"], dict)
+                or not isinstance(policy["_interfaces"].get("shapes"), dict)):
+            raise ValueError("Invalid interface shapes")
+        if policy["_repo"] == "clearfile-main":
+            policy["_definitions"] = governance.parse((RULES / "definitions.json").read_text())
         self.registry = registered((RULES / "sites.jsonl").read_text())
+        followup = RULES / "w02-review.jsonl"
+        errors = governance.check_lifecycle(self.registry, self.lifecycle,
+                                            followup.read_text() if followup.exists() else "")
+        if errors:
+            raise ValueError("\n".join(errors))
         policy["_modules"] = {module(p): p for p in policy["owners"] if p.endswith(".py")}
         policy["_roots"] = {m.split(".")[0] for m in policy["_modules"]}
         paths = {p.relative_to(ROOT).as_posix() for spec in policy["include"]
@@ -370,7 +415,11 @@ class Checkout:
         errors = self.inventory(paths)
         if errors:
             raise ValueError("\n".join(errors))
-        self.sources = {p: (ROOT / p).read_text(encoding="utf-8") for p in sorted(paths)}
+        self.sources = {
+            p: ((ROOT / p).read_bytes().decode("utf-8") if p.startswith("clearfile/definitions/")
+                else (ROOT / p).read_text(encoding="utf-8"))
+            for p in sorted(paths)
+        }
         self.cache = {}
 
     def inventory(self, paths):
@@ -386,9 +435,28 @@ class Checkout:
         for path in set(self.policy["dependencies"]) | set(self.policy["functions"]):
             if path not in expected:
                 problems.append(f"{path}: stale production contract")
+        overrides = self.policy.get("methodOwners", {})
+        scoped = self.policy.get("methodRepositories", {})
+        split = overrides.keys() | scoped.keys()
+        for path in sorted(split):
+            owner = self.policy["owners"].get(path)
+            methods = overrides.get(path, {})
+            if not owner or not path.endswith(".py") or not methods:
+                problems.append(f"{path}: invalid split owner declaration")
+            for scope, target in methods.items():
+                if target == owner or target not in self.policy["owners"].values():
+                    problems.append(f"{path}: invalid method owner for {scope}")
+            for scope, grants in scoped.get(path, {}).items():
+                effective = methods.get(scope, owner)
+                for table, verbs in grants.items():
+                    if table not in tables or tables[table] != effective:
+                        problems.append(f"{path}: wrong repository owner for {scope} {table}")
+                    if (not isinstance(verbs, list) or not verbs or len(set(verbs)) != len(verbs)
+                            or set(verbs) - {"select", "insert", "update", "delete"}):
+                        problems.append(f"{path}: invalid repository operations for {scope} {table}")
         for name, repositories in self.policy["repositories"].items():
             for repo in repositories:
-                if name not in tables or self.policy["owners"].get(repo) != tables[name]:
+                if repo in split or name not in tables or self.policy["owners"].get(repo) != tables[name]:
                     problems.append(f"{repo}: wrong repository owner for {name}")
         for kind, (event, claim, observation, producer, verifier) in self.policy.get("streams", {}).items():
             if (not {event, claim, observation} <= tables.keys() or tables[event] != tables[claim]
@@ -406,7 +474,10 @@ class Checkout:
         scan = Scan()
         owner = self.policy["owners"][path]
         if path.endswith(".py"):
-            Source(self.policy, path, scan).visit(ast.parse(text, filename=path))
+            tree = ast.parse(text, filename=path)
+            if path in self.policy["_interfaces"]["shapes"]:
+                scan.shapes[path] = interfaces.public_shape(tree)
+            Source(self.policy, path, scan).visit(tree)
         elif path.endswith((".js", ".html", ".mjs")):
             for route in ROUTE.findall(text):
                 scan.observations[path, owner, "<ui>", "route", route, digest(route)[:24]] += 1
@@ -428,6 +499,12 @@ class Checkout:
                     self.cache[path] = self.inspect(path, text)
                 scan = self.cache[path]
             result.merge(scan)
+        if self.policy["_repo"] == "clearfile-main":
+            if __package__:
+                from . import definitions
+            else:
+                import definitions
+            result.errors.extend(definitions.validate(self.policy, self.sources | changes))
         circular = cycles({(a, b) for a, b, _ in result.edges})
         for source, target, site in result.edges:
             if (source, target) in circular:
@@ -437,6 +514,7 @@ class Checkout:
 
 def violations(policy, scan, registry):
     errors = scan.errors.copy()
+    errors.extend(interfaces.validate(policy, scan))
     # An unused capability must be removed with its last caller.
     for path, names in policy["dependencies"].items():
         for name in names:
@@ -449,28 +527,15 @@ def violations(policy, scan, registry):
     return errors
 
 
-def ratchet(previous, registry):
-    """New debt cannot be accepted by editing the exception list in the same push."""
-    errors = []
-    for key in registry - previous:
-        if key[3] in {"private", "adapter", "direction", "cycle", "handle", "ledger", "dynamic", "sql"}:
-            errors.append(f"{key[0]} new architecture debt {key[3]} {key[4]}")
-    return errors
-
-
 def main():
     app = Checkout()
     scan = app.scan()
     errors = violations(app.policy, scan, app.registry)
     before = os.getenv("ARCH_BASE")
-    if before and before != "0" * 40:
-        if not re.fullmatch("[0-9a-f]{40}", before):
-            raise ValueError("Expected a base commit ID")
-        base = subprocess.check_output(["git", "ls-tree", before, "architecture/sites.jsonl"], cwd=ROOT)
-        if base:
-            text = subprocess.check_output(["git", "show", before + ":architecture/sites.jsonl"],
-                                           cwd=ROOT, text=True)
-            errors.extend(ratchet(registered(text), app.registry))
+    if not before and (ROOT / ".git").exists():
+        before = governance.git(ROOT, "rev-parse", "HEAD")
+    if before:
+        errors.extend(governance.transition(ROOT, before, app.lifecycle, app.registry))
     print("New/widened", sum((scan.observations - app.registry).values()),
           "stale", sum((app.registry - scan.observations).values()))
     print(f"{len(app.sources)} owned files, {len(scan.edges)} internal imports")

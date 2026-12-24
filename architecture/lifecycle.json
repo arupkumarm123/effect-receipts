@@ -1,0 +1,8 @@
+{
+  "repository": "effect-receipts",
+  "completedThrough": "W01",
+  "maintainers": {
+    "Consumer": "Consumer maintainer",
+    "Specification": "Specification maintainer"
+  }
+}

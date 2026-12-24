@@ -14,9 +14,27 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: Check ownership and run boundary mutation tests on the full checkout
+      - name: Check architecture changes against the previous mainline policy
         env:
           ARCH_BASE: ${{ github.event.before }}
+          ARCHITECTURE_REVIEW: ${{ vars.ARCHITECTURE_REVIEW }}
+        run: |
+          if [[ "$ARCH_BASE" == 0000000000000000000000000000000000000000 && "$GITHUB_REF" != refs/heads/main ]]; then
+            ARCH_BASE=$(git merge-base origin/main HEAD)
+          elif [[ -z "$ARCH_BASE" || "$ARCH_BASE" == 0000000000000000000000000000000000000000 ]]; then
+            ARCH_BASE=$(git rev-parse HEAD^)
+          fi
+          [[ "$ARCH_BASE" =~ ^[0-9a-f]{40}$ ]]
+          echo "ARCH_BASE=$ARCH_BASE" >> "$GITHUB_ENV"
+          if [[ "$ARCH_BASE" == 04167a8421b3f5b20fe26395906450580bd46f04 ]]; then
+            # The installation commit has no previous review program.
+            unset ARCHITECTURE_REVIEW
+            python3.12 -I -B architecture/governance.py
+          else
+            git show "$ARCH_BASE:architecture/governance.py" > "$RUNNER_TEMP/architecture-review.py"
+            python3.12 -I -B "$RUNNER_TEMP/architecture-review.py"
+          fi
+      - name: Check ownership and run boundary mutation tests on the full checkout
         run: |
           python3.12 -B architecture/guard.py
           python3.12 -B -m unittest discover -s architecture -v
